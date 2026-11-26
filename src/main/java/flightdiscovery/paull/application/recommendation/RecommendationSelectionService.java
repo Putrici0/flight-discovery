@@ -1,9 +1,5 @@
 package flightdiscovery.paull.application.recommendation;
 
-
-
-import org.springframework.beans.factory.annotation.Autowired;
-import flightdiscovery.paull.config.RecommendationEngineProperties;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -12,9 +8,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import flightdiscovery.paull.api.recommendation.RouteDurationCategory;
+import flightdiscovery.paull.config.RecommendationEngineProperties;
 import flightdiscovery.paull.domain.model.FlightRoute;
 
 @Service

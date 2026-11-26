@@ -16,8 +16,8 @@ import flightdiscovery.paull.domain.model.RouteOrientationAnalysis;
 import flightdiscovery.paull.domain.model.VisualWaypoint;
 import flightdiscovery.paull.domain.model.Waypoint;
 import flightdiscovery.paull.domain.repository.MockWaypointRepository;
-import flightdiscovery.paull.domain.sun.SolarPositionService;
 import flightdiscovery.paull.domain.sun.SolarPositionService.SolarPosition;
+import flightdiscovery.paull.domain.sun.SolarPositionService;
 
 @Service
 public class SunExposureService {

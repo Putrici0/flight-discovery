@@ -1,9 +1,5 @@
 package flightdiscovery.paull.application.recommendation;
 
-
-
-import org.springframework.beans.factory.annotation.Autowired;
-import flightdiscovery.paull.config.RecommendationEngineProperties;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashSet;
@@ -12,8 +8,10 @@ import java.util.Set;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
+import flightdiscovery.paull.config.RecommendationEngineProperties;
 import flightdiscovery.paull.domain.calculation.RouteCalculationService;
 import flightdiscovery.paull.domain.model.Airport;
 import flightdiscovery.paull.domain.model.FlightRoute;

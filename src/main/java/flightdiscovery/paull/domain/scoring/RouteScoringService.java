@@ -1,11 +1,9 @@
 package flightdiscovery.paull.domain.scoring;
 
-
-
 import org.springframework.beans.factory.annotation.Autowired;
-import flightdiscovery.paull.config.RecommendationEngineProperties;
 import org.springframework.stereotype.Service;
 
+import flightdiscovery.paull.config.RecommendationEngineProperties;
 import flightdiscovery.paull.domain.model.FlightRoute;
 import flightdiscovery.paull.domain.model.RouteScore;
 

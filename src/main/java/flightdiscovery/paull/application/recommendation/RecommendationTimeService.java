@@ -1,13 +1,11 @@
 package flightdiscovery.paull.application.recommendation;
 
-
-
 import org.springframework.beans.factory.annotation.Autowired;
-import flightdiscovery.paull.config.RecommendationEngineProperties;
 import org.springframework.stereotype.Service;
 
 import flightdiscovery.paull.api.recommendation.RecommendedRouteResponse;
 import flightdiscovery.paull.api.recommendation.RouteDurationCategory;
+import flightdiscovery.paull.config.RecommendationEngineProperties;
 import flightdiscovery.paull.domain.model.Aircraft;
 
 @Service
