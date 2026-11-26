@@ -1,0 +1,1 @@
+[ { "id": "plane", "name": "Plane", "cruiseSpeedKmh": 0, "fuelBurnLitersPerHour": 30, "fuelType": "AVGAS_100LL", "maxEnduranceHours": 4, "recommendedReserveMinutes": 45 } ]

@@ -1,0 +1,85 @@
+{
+  "defaultPrices" : [ {
+    "pricePerLiter" : 2.85,
+    "fuelType" : "AVGAS_100LL"
+  }, {
+    "pricePerLiter" : 1.95,
+    "fuelType" : "JET_A1"
+  }, {
+    "pricePerLiter" : 1.75,
+    "fuelType" : "MOGAS"
+  } ],
+  "airportPrices" : [ {
+    "airportCode" : "GCLP",
+    "fuelType" : "AVGAS_100LL",
+    "pricePerLiter" : 2.85,
+    "currency" : "EUR",
+    "source" : "MOCK_AIRPORT_FUEL_TABLE",
+    "lastUpdated" : "2026-08-30",
+    "isMock" : true
+  }, {
+    "airportCode" : "GCLP",
+    "fuelType" : "JET_A1",
+    "pricePerLiter" : 1.95,
+    "currency" : "EUR",
+    "source" : "MOCK_AIRPORT_FUEL_TABLE",
+    "lastUpdated" : "2026-08-30",
+    "isMock" : true
+  }, {
+    "airportCode" : "GCLP",
+    "fuelType" : "MOGAS",
+    "pricePerLiter" : 1.75,
+    "currency" : "EUR",
+    "source" : "MOCK_AIRPORT_FUEL_TABLE",
+    "lastUpdated" : "2026-08-30",
+    "isMock" : true
+  }, {
+    "airportCode" : "GCTS",
+    "fuelType" : "AVGAS_100LL",
+    "pricePerLiter" : 2.92,
+    "currency" : "EUR",
+    "source" : "MOCK_AIRPORT_FUEL_TABLE",
+    "lastUpdated" : "2026-08-30",
+    "isMock" : true
+  }, {
+    "airportCode" : "GCTS",
+    "fuelType" : "JET_A1",
+    "pricePerLiter" : 2.02,
+    "currency" : "EUR",
+    "source" : "MOCK_AIRPORT_FUEL_TABLE",
+    "lastUpdated" : "2026-08-30",
+    "isMock" : true
+  }, {
+    "airportCode" : "GCTS",
+    "fuelType" : "MOGAS",
+    "pricePerLiter" : 1.82,
+    "currency" : "EUR",
+    "source" : "MOCK_AIRPORT_FUEL_TABLE",
+    "lastUpdated" : "2026-08-30",
+    "isMock" : true
+  }, {
+    "airportCode" : "GCXO",
+    "fuelType" : "AVGAS_100LL",
+    "pricePerLiter" : 2.88,
+    "currency" : "EUR",
+    "source" : "MOCK_AIRPORT_FUEL_TABLE",
+    "lastUpdated" : "2026-08-30",
+    "isMock" : true
+  }, {
+    "airportCode" : "GCXO",
+    "fuelType" : "JET_A1",
+    "pricePerLiter" : 1.98,
+    "currency" : "EUR",
+    "source" : "MOCK_AIRPORT_FUEL_TABLE",
+    "lastUpdated" : "2026-08-30",
+    "isMock" : true
+  }, {
+    "airportCode" : "GCXO",
+    "fuelType" : "MOGAS",
+    "pricePerLiter" : 1.79,
+    "currency" : "EUR",
+    "source" : "MOCK_AIRPORT_FUEL_TABLE",
+    "lastUpdated" : "2026-08-30",
+    "isMock" : true
+  } ]
+}

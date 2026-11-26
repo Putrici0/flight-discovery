@@ -1,0 +1,127 @@
+[ {
+  "id" : "gclp-coastal-south",
+  "name" : "Costa sur de Gran Canaria",
+  "description" : "Ruta costera recreativa desde GCLP siguiendo el litoral sur de la isla.",
+  "departureAirportCode" : "GCLP",
+  "waypoints" : [ {
+    "name" : "Maspalomas",
+    "latitude" : 27.7606,
+    "longitude" : -15.586
+  }, {
+    "name" : "Puerto Rico",
+    "latitude" : 27.7894,
+    "longitude" : -15.7104
+  }, {
+    "name" : "Arguineguin",
+    "latitude" : 27.7589,
+    "longitude" : -15.6816
+  } ],
+  "tags" : [ "coast", "short", "panoramic" ],
+  "estimatedDistanceKm" : 145.0,
+  "estimatedDurationMinutes" : 45.0,
+  "scenicScore" : 8.2
+}, {
+  "id" : "gclp-panoramic-central",
+  "name" : "Panoramica central de Gran Canaria",
+  "description" : "Ruta panoramica hacia el interior para sobrevolar referencias visuales del centro de la isla.",
+  "departureAirportCode" : "GCLP",
+  "waypoints" : [ {
+    "name" : "Telde",
+    "latitude" : 27.9955,
+    "longitude" : -15.4174
+  }, {
+    "name" : "Roque Nublo",
+    "latitude" : 27.9676,
+    "longitude" : -15.6007
+  }, {
+    "name" : "Tejeda",
+    "latitude" : 27.9956,
+    "longitude" : -15.6156
+  } ],
+  "tags" : [ "mountain", "panoramic", "short" ],
+  "estimatedDistanceKm" : 120.0,
+  "estimatedDurationMinutes" : 38.0,
+  "scenicScore" : 8.8
+}, {
+  "id" : "gclp-tenerife-island-hop",
+  "name" : "Salto entre islas a Tenerife",
+  "description" : "Ruta entre islas desde GCLP hacia Tenerife con puntos visuales de aproximacion a la isla.",
+  "departureAirportCode" : "GCLP",
+  "waypoints" : [ {
+    "name" : "Agaete",
+    "latitude" : 28.1005,
+    "longitude" : -15.7004
+  }, {
+    "name" : "Punta de Sardina",
+    "latitude" : 28.164,
+    "longitude" : -15.71
+  }, {
+    "name" : "Canal Gran Canaria Tenerife",
+    "latitude" : 28.18,
+    "longitude" : -16.0
+  }, {
+    "name" : "Costa de Guimar",
+    "latitude" : 28.292,
+    "longitude" : -16.373
+  }, {
+    "name" : "Candelaria",
+    "latitude" : 28.3548,
+    "longitude" : -16.3727
+  }, {
+    "name" : "Santa Cruz de Tenerife",
+    "latitude" : 28.4636,
+    "longitude" : -16.2518
+  }, {
+    "name" : "Macizo de Anaga",
+    "latitude" : 28.5447,
+    "longitude" : -16.2009
+  } ],
+  "tags" : [ "islands", "inter-island", "coast", "panoramic", "cross-country" ],
+  "estimatedDistanceKm" : 225.0,
+  "estimatedDurationMinutes" : 68.0,
+  "scenicScore" : 9.0
+}, {
+  "id" : "gcts-south-coast",
+  "name" : "Costa sur de Tenerife",
+  "description" : "Ruta recreativa desde Tenerife Sur por la costa meridional.",
+  "departureAirportCode" : "GCTS",
+  "waypoints" : [ {
+    "name" : "Los Cristianos",
+    "latitude" : 28.0516,
+    "longitude" : -16.7206
+  }, {
+    "name" : "Costa Adeje",
+    "latitude" : 28.0866,
+    "longitude" : -16.735
+  }, {
+    "name" : "Las Galletas",
+    "latitude" : 28.008,
+    "longitude" : -16.653
+  } ],
+  "tags" : [ "coast", "short" ],
+  "estimatedDistanceKm" : 115.0,
+  "estimatedDurationMinutes" : 35.0,
+  "scenicScore" : 8.0
+}, {
+  "id" : "gcxo-north-scenic",
+  "name" : "Norte panoramico de Tenerife",
+  "description" : "Ruta desde Tenerife Norte para disfrutar de referencias visuales del norte de la isla.",
+  "departureAirportCode" : "GCXO",
+  "waypoints" : [ {
+    "name" : "La Orotava",
+    "latitude" : 28.3892,
+    "longitude" : -16.5239
+  }, {
+    "name" : "Puerto de la Cruz",
+    "latitude" : 28.4133,
+    "longitude" : -16.5482
+  }, {
+    "name" : "Anaga",
+    "latitude" : 28.5447,
+    "longitude" : -16.2009
+  } ],
+  "tags" : [ "mountain", "panoramic", "coast" ],
+  "estimatedDistanceKm" : 130.0,
+  "estimatedDurationMinutes" : 40.0,
+  "scenicScore" : 8.7
+} ]

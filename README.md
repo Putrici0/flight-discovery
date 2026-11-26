@@ -372,7 +372,19 @@ Campos destacados:
 
 ## Datos Mock
 
-El MVP usa datos mock en memoria para:
+El catalogo esta en ficheros JSON en `src/main/resources/catalog/` y se carga y valida al arrancar (`CatalogLoader`):
+
+| Fichero | Contenido |
+|---|---|
+| `airports.json` | aeropuertos: codigo ICAO, nombre, latitud, longitud |
+| `aircraft.json` | perfiles de avion: velocidad, consumo, combustible, autonomia, reserva |
+| `waypoints.json` | puntos visuales: coordenadas, etiquetas de paisaje, `scenicValue` (0-100), aeropuertos compatibles y orientacion de vista opcional |
+| `fuel-prices.json` | precios por defecto por tipo de combustible y precios por aeropuerto |
+| `routes.json` | rutas predefinidas |
+
+Para anadir o corregir datos basta con editar esos ficheros y reiniciar. Si hay datos incoherentes (codigos repetidos, coordenadas fuera de rango, `scenicValue` fuera de 0-100, referencias a aeropuertos inexistentes, valores negativos...) la aplicacion no arranca y el error lista todos los problemas. La isla de cada punto se calcula por coordenadas, no hace falta indicarla.
+
+El catalogo incluye:
 
 - aeropuertos
 - aviones

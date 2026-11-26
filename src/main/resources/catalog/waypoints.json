@@ -1,0 +1,782 @@
+[ {
+  "id" : "gc-maspalomas-dunes",
+  "name" : "Dunas de Maspalomas",
+  "latitude" : 27.7406,
+  "longitude" : -15.5846,
+  "compatibleDepartureAirportCodes" : [ "GCLP" ],
+  "tags" : [ "coast", "island", "panoramic", "short" ],
+  "scenicValue" : 92.0,
+  "preferredViewingBearingDegrees" : 180.0
+}, {
+  "id" : "gc-puerto-de-mogan",
+  "name" : "Puerto de Mogan",
+  "latitude" : 27.817,
+  "longitude" : -15.765,
+  "compatibleDepartureAirportCodes" : [ "GCLP" ],
+  "tags" : [ "coast", "village", "island", "short" ],
+  "scenicValue" : 86.0,
+  "preferredViewingBearingDegrees" : 225.0
+}, {
+  "id" : "gc-agaete",
+  "name" : "Agaete",
+  "latitude" : 28.1005,
+  "longitude" : -15.7004,
+  "compatibleDepartureAirportCodes" : [ "GCLP" ],
+  "tags" : [ "coast", "village", "panoramic", "island" ],
+  "scenicValue" : 88.0,
+  "preferredViewingBearingDegrees" : 300.0
+}, {
+  "id" : "gc-roque-nublo",
+  "name" : "Roque Nublo",
+  "latitude" : 27.9676,
+  "longitude" : -15.6007,
+  "compatibleDepartureAirportCodes" : [ "GCLP" ],
+  "tags" : [ "mountain", "volcanic", "island", "panoramic" ],
+  "scenicValue" : 96.0
+}, {
+  "id" : "gc-tejeda",
+  "name" : "Tejeda",
+  "latitude" : 27.9956,
+  "longitude" : -15.6156,
+  "compatibleDepartureAirportCodes" : [ "GCLP" ],
+  "tags" : [ "mountain", "village", "panoramic", "island" ],
+  "scenicValue" : 91.0
+}, {
+  "id" : "gc-las-canteras",
+  "name" : "Las Canteras",
+  "latitude" : 28.1404,
+  "longitude" : -15.4366,
+  "compatibleDepartureAirportCodes" : [ "GCLP" ],
+  "tags" : [ "coast", "beach", "urban", "island" ],
+  "scenicValue" : 84.0,
+  "preferredViewingBearingDegrees" : 350.0
+}, {
+  "id" : "gc-arucas",
+  "name" : "Arucas",
+  "latitude" : 28.1194,
+  "longitude" : -15.5239,
+  "compatibleDepartureAirportCodes" : [ "GCLP" ],
+  "tags" : [ "historic", "village", "urban", "island" ],
+  "scenicValue" : 78.0
+}, {
+  "id" : "gc-guayadeque",
+  "name" : "Barranco de Guayadeque",
+  "latitude" : 27.917,
+  "longitude" : -15.476,
+  "compatibleDepartureAirportCodes" : [ "GCLP" ],
+  "tags" : [ "ravine", "mountain", "panoramic", "short" ],
+  "scenicValue" : 87.0
+}, {
+  "id" : "gc-pico-de-las-nieves",
+  "name" : "Pico de las Nieves",
+  "latitude" : 27.9621,
+  "longitude" : -15.5715,
+  "compatibleDepartureAirportCodes" : [ "GCLP" ],
+  "tags" : [ "mountain", "panoramic", "island" ],
+  "scenicValue" : 94.0
+}, {
+  "id" : "gc-roque-bentayga",
+  "name" : "Roque Bentayga",
+  "latitude" : 27.9888,
+  "longitude" : -15.6401,
+  "compatibleDepartureAirportCodes" : [ "GCLP" ],
+  "tags" : [ "mountain", "volcanic", "historic", "panoramic" ],
+  "scenicValue" : 90.0
+}, {
+  "id" : "gc-teror",
+  "name" : "Teror",
+  "latitude" : 28.0609,
+  "longitude" : -15.5474,
+  "compatibleDepartureAirportCodes" : [ "GCLP" ],
+  "tags" : [ "historic", "village", "island" ],
+  "scenicValue" : 80.0
+}, {
+  "id" : "gc-vegueta",
+  "name" : "Vegueta",
+  "latitude" : 28.1008,
+  "longitude" : -15.415,
+  "compatibleDepartureAirportCodes" : [ "GCLP" ],
+  "tags" : [ "historic", "urban", "short" ],
+  "scenicValue" : 76.0
+}, {
+  "id" : "gc-risco-caido",
+  "name" : "Risco Caido",
+  "latitude" : 28.05,
+  "longitude" : -15.685,
+  "compatibleDepartureAirportCodes" : [ "GCLP" ],
+  "tags" : [ "historic", "mountain", "panoramic", "island" ],
+  "scenicValue" : 89.0
+}, {
+  "id" : "gc-fataga",
+  "name" : "Fataga",
+  "latitude" : 27.889,
+  "longitude" : -15.563,
+  "compatibleDepartureAirportCodes" : [ "GCLP" ],
+  "tags" : [ "mountain", "village", "panoramic", "short" ],
+  "scenicValue" : 82.0
+}, {
+  "id" : "gc-aguimes",
+  "name" : "Aguimes",
+  "latitude" : 27.9054,
+  "longitude" : -15.4461,
+  "compatibleDepartureAirportCodes" : [ "GCLP" ],
+  "tags" : [ "historic", "village", "short" ],
+  "scenicValue" : 77.0
+}, {
+  "id" : "gc-galdar-cueva-pintada",
+  "name" : "Galdar y Cueva Pintada",
+  "latitude" : 28.147,
+  "longitude" : -15.654,
+  "compatibleDepartureAirportCodes" : [ "GCLP" ],
+  "tags" : [ "historic", "urban", "island" ],
+  "scenicValue" : 79.0
+}, {
+  "id" : "gc-firgas",
+  "name" : "Firgas",
+  "latitude" : 28.1075,
+  "longitude" : -15.5628,
+  "compatibleDepartureAirportCodes" : [ "GCLP" ],
+  "tags" : [ "village", "mountain", "panoramic" ],
+  "scenicValue" : 75.0
+}, {
+  "id" : "gc-tamadaba",
+  "name" : "Pinar de Tamadaba",
+  "latitude" : 28.061,
+  "longitude" : -15.695,
+  "compatibleDepartureAirportCodes" : [ "GCLP" ],
+  "tags" : [ "forest", "mountain", "panoramic", "island" ],
+  "scenicValue" : 90.0
+}, {
+  "id" : "gc-sardina-del-norte",
+  "name" : "Sardina del Norte",
+  "latitude" : 28.1635,
+  "longitude" : -15.704,
+  "compatibleDepartureAirportCodes" : [ "GCLP" ],
+  "tags" : [ "coast", "village", "panoramic" ],
+  "scenicValue" : 81.0
+}, {
+  "id" : "gc-playa-de-amadores",
+  "name" : "Playa de Amadores",
+  "latitude" : 27.7919,
+  "longitude" : -15.724,
+  "compatibleDepartureAirportCodes" : [ "GCLP" ],
+  "tags" : [ "coast", "beach", "short" ],
+  "scenicValue" : 82.0,
+  "preferredViewingBearingDegrees" : 215.0
+}, {
+  "id" : "gc-arguineguin",
+  "name" : "Arguineguin",
+  "latitude" : 27.7589,
+  "longitude" : -15.6816,
+  "compatibleDepartureAirportCodes" : [ "GCLP" ],
+  "tags" : [ "coast", "village", "short" ],
+  "scenicValue" : 79.0,
+  "preferredViewingBearingDegrees" : 190.0
+}, {
+  "id" : "gc-puerto-rico",
+  "name" : "Puerto Rico de Gran Canaria",
+  "latitude" : 27.7894,
+  "longitude" : -15.7104,
+  "compatibleDepartureAirportCodes" : [ "GCLP" ],
+  "tags" : [ "coast", "beach", "urban", "short" ],
+  "scenicValue" : 80.0,
+  "preferredViewingBearingDegrees" : 215.0
+}, {
+  "id" : "gc-veneguera",
+  "name" : "Veneguera",
+  "latitude" : 27.8818,
+  "longitude" : -15.7656,
+  "compatibleDepartureAirportCodes" : [ "GCLP" ],
+  "tags" : [ "ravine", "village", "mountain", "panoramic" ],
+  "scenicValue" : 84.0
+}, {
+  "id" : "gc-tasarte",
+  "name" : "Tasarte",
+  "latitude" : 27.9,
+  "longitude" : -15.779,
+  "compatibleDepartureAirportCodes" : [ "GCLP" ],
+  "tags" : [ "ravine", "coast", "mountain", "panoramic" ],
+  "scenicValue" : 83.0
+}, {
+  "id" : "gc-gui-gui",
+  "name" : "Guguy",
+  "latitude" : 27.9408,
+  "longitude" : -15.8128,
+  "compatibleDepartureAirportCodes" : [ "GCLP" ],
+  "tags" : [ "coast", "cliffs", "mountain", "panoramic" ],
+  "scenicValue" : 93.0,
+  "preferredViewingBearingDegrees" : 270.0
+}, {
+  "id" : "gc-la-aldea",
+  "name" : "La Aldea de San Nicolas",
+  "latitude" : 27.9871,
+  "longitude" : -15.7803,
+  "compatibleDepartureAirportCodes" : [ "GCLP" ],
+  "tags" : [ "coast", "village", "ravine", "panoramic" ],
+  "scenicValue" : 86.0,
+  "preferredViewingBearingDegrees" : 280.0
+}, {
+  "id" : "gc-anden-verde",
+  "name" : "Anden Verde",
+  "latitude" : 28.0317,
+  "longitude" : -15.7587,
+  "compatibleDepartureAirportCodes" : [ "GCLP" ],
+  "tags" : [ "coast", "cliffs", "mountain", "panoramic" ],
+  "scenicValue" : 91.0,
+  "preferredViewingBearingDegrees" : 290.0
+}, {
+  "id" : "gc-mirador-balcon",
+  "name" : "Mirador del Balcon",
+  "latitude" : 28.0204,
+  "longitude" : -15.7685,
+  "compatibleDepartureAirportCodes" : [ "GCLP" ],
+  "tags" : [ "coast", "cliffs", "panoramic" ],
+  "scenicValue" : 90.0,
+  "preferredViewingBearingDegrees" : 285.0
+}, {
+  "id" : "gc-puerto-de-las-nieves",
+  "name" : "Puerto de las Nieves",
+  "latitude" : 28.1018,
+  "longitude" : -15.7107,
+  "compatibleDepartureAirportCodes" : [ "GCLP" ],
+  "tags" : [ "coast", "village", "panoramic" ],
+  "scenicValue" : 87.0,
+  "preferredViewingBearingDegrees" : 310.0
+}, {
+  "id" : "gc-punta-sardina",
+  "name" : "Punta de Sardina",
+  "latitude" : 28.1638,
+  "longitude" : -15.7102,
+  "compatibleDepartureAirportCodes" : [ "GCLP" ],
+  "tags" : [ "coast", "lighthouse", "panoramic" ],
+  "scenicValue" : 83.0,
+  "preferredViewingBearingDegrees" : 330.0
+}, {
+  "id" : "gc-costa-banaderos",
+  "name" : "Costa de Banaderos",
+  "latitude" : 28.1457,
+  "longitude" : -15.5398,
+  "compatibleDepartureAirportCodes" : [ "GCLP" ],
+  "tags" : [ "coast", "village", "short" ],
+  "scenicValue" : 76.0
+}, {
+  "id" : "gc-moya",
+  "name" : "Moya",
+  "latitude" : 28.1111,
+  "longitude" : -15.5833,
+  "compatibleDepartureAirportCodes" : [ "GCLP" ],
+  "tags" : [ "village", "mountain", "forest" ],
+  "scenicValue" : 77.0
+}, {
+  "id" : "gc-los-tilos",
+  "name" : "Los Tilos de Moya",
+  "latitude" : 28.0789,
+  "longitude" : -15.6,
+  "compatibleDepartureAirportCodes" : [ "GCLP" ],
+  "tags" : [ "forest", "ravine", "mountain", "panoramic" ],
+  "scenicValue" : 84.0
+}, {
+  "id" : "gc-valleseco",
+  "name" : "Valleseco",
+  "latitude" : 28.0488,
+  "longitude" : -15.5747,
+  "compatibleDepartureAirportCodes" : [ "GCLP" ],
+  "tags" : [ "village", "forest", "mountain" ],
+  "scenicValue" : 79.0
+}, {
+  "id" : "gc-artenara",
+  "name" : "Artenara",
+  "latitude" : 28.0208,
+  "longitude" : -15.6463,
+  "compatibleDepartureAirportCodes" : [ "GCLP" ],
+  "tags" : [ "mountain", "village", "panoramic", "historic" ],
+  "scenicValue" : 88.0
+}, {
+  "id" : "gc-acusa-seca",
+  "name" : "Acusa Seca",
+  "latitude" : 28.0128,
+  "longitude" : -15.6736,
+  "compatibleDepartureAirportCodes" : [ "GCLP" ],
+  "tags" : [ "historic", "mountain", "ravine", "panoramic" ],
+  "scenicValue" : 87.0
+}, {
+  "id" : "gc-caldera-tejeda",
+  "name" : "Caldera de Tejeda",
+  "latitude" : 27.9967,
+  "longitude" : -15.6068,
+  "compatibleDepartureAirportCodes" : [ "GCLP" ],
+  "tags" : [ "mountain", "volcanic", "panoramic" ],
+  "scenicValue" : 93.0
+}, {
+  "id" : "gc-cruz-de-tejeda",
+  "name" : "Cruz de Tejeda",
+  "latitude" : 28.0041,
+  "longitude" : -15.5969,
+  "compatibleDepartureAirportCodes" : [ "GCLP" ],
+  "tags" : [ "mountain", "panoramic", "village" ],
+  "scenicValue" : 89.0
+}, {
+  "id" : "gc-pozo-de-las-nieves",
+  "name" : "Pozo de las Nieves",
+  "latitude" : 27.9706,
+  "longitude" : -15.5653,
+  "compatibleDepartureAirportCodes" : [ "GCLP" ],
+  "tags" : [ "mountain", "panoramic", "short" ],
+  "scenicValue" : 88.0
+}, {
+  "id" : "gc-los-pechos",
+  "name" : "Los Pechos",
+  "latitude" : 27.9629,
+  "longitude" : -15.571,
+  "compatibleDepartureAirportCodes" : [ "GCLP" ],
+  "tags" : [ "mountain", "panoramic" ],
+  "scenicValue" : 86.0
+}, {
+  "id" : "gc-caldera-los-marteles",
+  "name" : "Caldera de los Marteles",
+  "latitude" : 27.9554,
+  "longitude" : -15.5339,
+  "compatibleDepartureAirportCodes" : [ "GCLP" ],
+  "tags" : [ "volcanic", "mountain", "panoramic" ],
+  "scenicValue" : 86.0
+}, {
+  "id" : "gc-tenteniguada",
+  "name" : "Tenteniguada",
+  "latitude" : 27.9868,
+  "longitude" : -15.5042,
+  "compatibleDepartureAirportCodes" : [ "GCLP" ],
+  "tags" : [ "village", "mountain", "ravine" ],
+  "scenicValue" : 78.0
+}, {
+  "id" : "gc-valsequillo",
+  "name" : "Valsequillo",
+  "latitude" : 27.9915,
+  "longitude" : -15.4995,
+  "compatibleDepartureAirportCodes" : [ "GCLP" ],
+  "tags" : [ "village", "ravine", "mountain", "short" ],
+  "scenicValue" : 77.0
+}, {
+  "id" : "gc-barranco-los-cernicalos",
+  "name" : "Barranco de los Cernicalos",
+  "latitude" : 27.9717,
+  "longitude" : -15.4927,
+  "compatibleDepartureAirportCodes" : [ "GCLP" ],
+  "tags" : [ "ravine", "forest", "mountain", "panoramic" ],
+  "scenicValue" : 85.0
+}, {
+  "id" : "gc-telde",
+  "name" : "Telde",
+  "latitude" : 27.9955,
+  "longitude" : -15.4174,
+  "compatibleDepartureAirportCodes" : [ "GCLP" ],
+  "tags" : [ "historic", "urban", "short" ],
+  "scenicValue" : 75.0
+}, {
+  "id" : "gc-playa-melenara",
+  "name" : "Melenara",
+  "latitude" : 27.9896,
+  "longitude" : -15.3732,
+  "compatibleDepartureAirportCodes" : [ "GCLP" ],
+  "tags" : [ "coast", "beach", "urban", "short" ],
+  "scenicValue" : 76.0
+}, {
+  "id" : "gc-playa-salinetas",
+  "name" : "Salinetas",
+  "latitude" : 27.9818,
+  "longitude" : -15.3779,
+  "compatibleDepartureAirportCodes" : [ "GCLP" ],
+  "tags" : [ "coast", "beach", "short" ],
+  "scenicValue" : 74.0
+}, {
+  "id" : "gc-bufadero-garita",
+  "name" : "Bufadero de La Garita",
+  "latitude" : 28.0015,
+  "longitude" : -15.3765,
+  "compatibleDepartureAirportCodes" : [ "GCLP" ],
+  "tags" : [ "coast", "volcanic", "short" ],
+  "scenicValue" : 78.0
+}, {
+  "id" : "gc-cuatro-puertas",
+  "name" : "Cuatro Puertas",
+  "latitude" : 27.96,
+  "longitude" : -15.4234,
+  "compatibleDepartureAirportCodes" : [ "GCLP" ],
+  "tags" : [ "historic", "volcanic", "short" ],
+  "scenicValue" : 80.0
+}, {
+  "id" : "gc-barranco-tirajana",
+  "name" : "Barranco de Tirajana",
+  "latitude" : 27.8959,
+  "longitude" : -15.533,
+  "compatibleDepartureAirportCodes" : [ "GCLP" ],
+  "tags" : [ "ravine", "mountain", "panoramic", "short" ],
+  "scenicValue" : 84.0
+}, {
+  "id" : "gc-santa-lucia",
+  "name" : "Santa Lucia de Tirajana",
+  "latitude" : 27.9113,
+  "longitude" : -15.5407,
+  "compatibleDepartureAirportCodes" : [ "GCLP" ],
+  "tags" : [ "village", "mountain", "historic", "short" ],
+  "scenicValue" : 79.0
+}, {
+  "id" : "gc-la-fortaleza",
+  "name" : "La Fortaleza",
+  "latitude" : 27.8934,
+  "longitude" : -15.5313,
+  "compatibleDepartureAirportCodes" : [ "GCLP" ],
+  "tags" : [ "historic", "volcanic", "mountain", "panoramic" ],
+  "scenicValue" : 85.0
+}, {
+  "id" : "gc-sorrueda",
+  "name" : "La Sorrueda",
+  "latitude" : 27.895,
+  "longitude" : -15.5485,
+  "compatibleDepartureAirportCodes" : [ "GCLP" ],
+  "tags" : [ "ravine", "mountain", "panoramic" ],
+  "scenicValue" : 82.0
+}, {
+  "id" : "gc-temisas",
+  "name" : "Temisas",
+  "latitude" : 27.9056,
+  "longitude" : -15.4899,
+  "compatibleDepartureAirportCodes" : [ "GCLP" ],
+  "tags" : [ "village", "mountain", "panoramic", "short" ],
+  "scenicValue" : 78.0
+}, {
+  "id" : "gc-barranco-fataga",
+  "name" : "Barranco de Fataga",
+  "latitude" : 27.8553,
+  "longitude" : -15.5677,
+  "compatibleDepartureAirportCodes" : [ "GCLP" ],
+  "tags" : [ "ravine", "mountain", "panoramic", "short" ],
+  "scenicValue" : 85.0
+}, {
+  "id" : "gc-arteara",
+  "name" : "Arteara",
+  "latitude" : 27.8294,
+  "longitude" : -15.5661,
+  "compatibleDepartureAirportCodes" : [ "GCLP" ],
+  "tags" : [ "historic", "ravine", "mountain", "short" ],
+  "scenicValue" : 77.0
+}, {
+  "id" : "gc-ayacata",
+  "name" : "Ayacata",
+  "latitude" : 27.9482,
+  "longitude" : -15.5992,
+  "compatibleDepartureAirportCodes" : [ "GCLP" ],
+  "tags" : [ "mountain", "village", "panoramic" ],
+  "scenicValue" : 83.0
+}, {
+  "id" : "gc-presa-soria",
+  "name" : "Presa de Soria",
+  "latitude" : 27.9153,
+  "longitude" : -15.6654,
+  "compatibleDepartureAirportCodes" : [ "GCLP" ],
+  "tags" : [ "mountain", "ravine", "panoramic" ],
+  "scenicValue" : 82.0
+}, {
+  "id" : "gc-chira",
+  "name" : "Presa de Chira",
+  "latitude" : 27.9167,
+  "longitude" : -15.61,
+  "compatibleDepartureAirportCodes" : [ "GCLP" ],
+  "tags" : [ "mountain", "ravine", "panoramic" ],
+  "scenicValue" : 81.0
+}, {
+  "id" : "gc-inagua",
+  "name" : "Reserva de Inagua",
+  "latitude" : 27.9357,
+  "longitude" : -15.7148,
+  "compatibleDepartureAirportCodes" : [ "GCLP" ],
+  "tags" : [ "forest", "mountain", "panoramic" ],
+  "scenicValue" : 88.0
+}, {
+  "id" : "gc-pilancones",
+  "name" : "Pilancones",
+  "latitude" : 27.8814,
+  "longitude" : -15.5977,
+  "compatibleDepartureAirportCodes" : [ "GCLP" ],
+  "tags" : [ "forest", "mountain", "ravine", "panoramic" ],
+  "scenicValue" : 84.0
+}, {
+  "id" : "gc-amurga",
+  "name" : "Macizo de Amurga",
+  "latitude" : 27.8181,
+  "longitude" : -15.5054,
+  "compatibleDepartureAirportCodes" : [ "GCLP" ],
+  "tags" : [ "mountain", "volcanic", "panoramic", "short" ],
+  "scenicValue" : 83.0
+}, {
+  "id" : "gc-playa-ingles",
+  "name" : "Playa del Ingles",
+  "latitude" : 27.7567,
+  "longitude" : -15.5747,
+  "compatibleDepartureAirportCodes" : [ "GCLP" ],
+  "tags" : [ "coast", "beach", "urban", "short" ],
+  "scenicValue" : 78.0
+}, {
+  "id" : "gc-punta-arinaga",
+  "name" : "Punta de Arinaga",
+  "latitude" : 27.8607,
+  "longitude" : -15.3867,
+  "compatibleDepartureAirportCodes" : [ "GCLP" ],
+  "tags" : [ "coast", "lighthouse", "volcanic", "short" ],
+  "scenicValue" : 81.0
+}, {
+  "id" : "gc-playa-cabras",
+  "name" : "Playa de Vargas",
+  "latitude" : 27.915,
+  "longitude" : -15.3833,
+  "compatibleDepartureAirportCodes" : [ "GCLP" ],
+  "tags" : [ "coast", "beach", "short" ],
+  "scenicValue" : 74.0
+}, {
+  "id" : "gc-bahia-gando",
+  "name" : "Bahia de Gando",
+  "latitude" : 27.9365,
+  "longitude" : -15.365,
+  "compatibleDepartureAirportCodes" : [ "GCLP" ],
+  "tags" : [ "coast", "short", "panoramic" ],
+  "scenicValue" : 76.0
+}, {
+  "id" : "gc-isleta",
+  "name" : "La Isleta",
+  "latitude" : 28.1609,
+  "longitude" : -15.4255,
+  "compatibleDepartureAirportCodes" : [ "GCLP" ],
+  "tags" : [ "coast", "volcanic", "urban", "panoramic" ],
+  "scenicValue" : 82.0
+}, {
+  "id" : "gc-bandama",
+  "name" : "Caldera de Bandama",
+  "latitude" : 28.0384,
+  "longitude" : -15.4592,
+  "compatibleDepartureAirportCodes" : [ "GCLP" ],
+  "tags" : [ "volcanic", "panoramic", "short" ],
+  "scenicValue" : 86.0
+}, {
+  "id" : "gc-jardin-canario",
+  "name" : "Jardin Canario",
+  "latitude" : 28.0621,
+  "longitude" : -15.465,
+  "compatibleDepartureAirportCodes" : [ "GCLP" ],
+  "tags" : [ "forest", "ravine", "short" ],
+  "scenicValue" : 76.0
+}, {
+  "id" : "gc-santa-brigida",
+  "name" : "Santa Brigida",
+  "latitude" : 28.0314,
+  "longitude" : -15.5046,
+  "compatibleDepartureAirportCodes" : [ "GCLP" ],
+  "tags" : [ "village", "historic", "mountain", "short" ],
+  "scenicValue" : 77.0
+}, {
+  "id" : "gc-san-mateo",
+  "name" : "Vega de San Mateo",
+  "latitude" : 28.0088,
+  "longitude" : -15.5333,
+  "compatibleDepartureAirportCodes" : [ "GCLP" ],
+  "tags" : [ "village", "mountain", "panoramic" ],
+  "scenicValue" : 79.0
+}, {
+  "id" : "gc-barranco-azuaje",
+  "name" : "Barranco de Azuaje",
+  "latitude" : 28.1178,
+  "longitude" : -15.5737,
+  "compatibleDepartureAirportCodes" : [ "GCLP" ],
+  "tags" : [ "ravine", "forest", "mountain" ],
+  "scenicValue" : 82.0
+}, {
+  "id" : "gc-costa-oeste-fuerteventura",
+  "name" : "Costa oeste de Fuerteventura",
+  "latitude" : 28.6,
+  "longitude" : -13.8,
+  "compatibleDepartureAirportCodes" : [ "GCLP" ],
+  "tags" : [ "coast", "inter-island", "panoramic", "cross-country" ],
+  "scenicValue" : 90.0
+}, {
+  "id" : "gc-isla-de-lobos",
+  "name" : "Isla de Lobos",
+  "latitude" : 28.8,
+  "longitude" : -13.8,
+  "compatibleDepartureAirportCodes" : [ "GCLP" ],
+  "tags" : [ "coast", "inter-island", "panoramic", "cross-country" ],
+  "scenicValue" : 88.0
+}, {
+  "id" : "gc-canal-oriental-canarias",
+  "name" : "Canal oriental de Canarias",
+  "latitude" : 29.0,
+  "longitude" : -13.8,
+  "compatibleDepartureAirportCodes" : [ "GCLP" ],
+  "tags" : [ "coast", "inter-island", "panoramic", "cross-country" ],
+  "scenicValue" : 86.0
+}, {
+  "id" : "gc-costa-sur-lanzarote",
+  "name" : "Costa sur de Lanzarote",
+  "latitude" : 29.2,
+  "longitude" : -13.2,
+  "compatibleDepartureAirportCodes" : [ "GCLP" ],
+  "tags" : [ "coast", "inter-island", "panoramic", "cross-country" ],
+  "scenicValue" : 87.0
+}, {
+  "id" : "gc-punta-papagayo",
+  "name" : "Punta de Papagayo",
+  "latitude" : 29.4,
+  "longitude" : -13.0,
+  "compatibleDepartureAirportCodes" : [ "GCLP" ],
+  "tags" : [ "coast", "inter-island", "panoramic", "cross-country" ],
+  "scenicValue" : 89.0
+}, {
+  "id" : "gc-canal-lanzarote",
+  "name" : "Canal de Lanzarote",
+  "latitude" : 29.8,
+  "longitude" : -12.8,
+  "compatibleDepartureAirportCodes" : [ "GCLP" ],
+  "tags" : [ "coast", "inter-island", "panoramic", "cross-country" ],
+  "scenicValue" : 85.0
+}, {
+  "id" : "tf-teide",
+  "name" : "Teide",
+  "latitude" : 28.2724,
+  "longitude" : -16.6425,
+  "compatibleDepartureAirportCodes" : [ "GCLP", "GCTS", "GCXO" ],
+  "tags" : [ "volcano", "mountain", "panoramic", "island", "inter-island", "cross-country" ],
+  "scenicValue" : 99.0
+}, {
+  "id" : "tf-los-gigantes",
+  "name" : "Acantilados de Los Gigantes",
+  "latitude" : 28.2437,
+  "longitude" : -16.8392,
+  "compatibleDepartureAirportCodes" : [ "GCLP", "GCTS", "GCXO" ],
+  "tags" : [ "coast", "cliffs", "panoramic", "island", "inter-island", "cross-country" ],
+  "scenicValue" : 93.0
+}, {
+  "id" : "tf-anaga",
+  "name" : "Macizo de Anaga",
+  "latitude" : 28.5447,
+  "longitude" : -16.2009,
+  "compatibleDepartureAirportCodes" : [ "GCLP", "GCTS", "GCXO" ],
+  "tags" : [ "mountain", "forest", "coast", "panoramic", "island", "inter-island", "cross-country" ],
+  "scenicValue" : 94.0
+}, {
+  "id" : "tf-la-orotava",
+  "name" : "La Orotava",
+  "latitude" : 28.3892,
+  "longitude" : -16.5239,
+  "compatibleDepartureAirportCodes" : [ "GCTS", "GCXO" ],
+  "tags" : [ "historic", "mountain", "panoramic", "island" ],
+  "scenicValue" : 86.0
+}, {
+  "id" : "tf-garachico",
+  "name" : "Garachico",
+  "latitude" : 28.3737,
+  "longitude" : -16.7637,
+  "compatibleDepartureAirportCodes" : [ "GCTS", "GCXO" ],
+  "tags" : [ "coast", "historic", "village", "island" ],
+  "scenicValue" : 85.0
+}, {
+  "id" : "tf-costa-adeje",
+  "name" : "Costa Adeje",
+  "latitude" : 28.0866,
+  "longitude" : -16.735,
+  "compatibleDepartureAirportCodes" : [ "GCLP", "GCTS", "GCXO" ],
+  "tags" : [ "coast", "beach", "short", "island", "inter-island", "cross-country" ],
+  "scenicValue" : 82.0
+}, {
+  "id" : "tf-la-laguna",
+  "name" : "La Laguna",
+  "latitude" : 28.4874,
+  "longitude" : -16.3159,
+  "compatibleDepartureAirportCodes" : [ "GCTS", "GCXO" ],
+  "tags" : [ "historic", "urban", "island" ],
+  "scenicValue" : 83.0
+}, {
+  "id" : "tf-punta-de-teno",
+  "name" : "Punta de Teno",
+  "latitude" : 28.3424,
+  "longitude" : -16.9227,
+  "compatibleDepartureAirportCodes" : [ "GCLP", "GCTS", "GCXO" ],
+  "tags" : [ "coast", "cliffs", "panoramic", "island", "inter-island", "cross-country" ],
+  "scenicValue" : 91.0
+}, {
+  "id" : "tf-corona-forestal",
+  "name" : "Corona Forestal",
+  "latitude" : 28.3,
+  "longitude" : -16.52,
+  "compatibleDepartureAirportCodes" : [ "GCTS", "GCXO" ],
+  "tags" : [ "forest", "mountain", "volcano", "panoramic" ],
+  "scenicValue" : 90.0
+}, {
+  "id" : "tf-masca",
+  "name" : "Masca",
+  "latitude" : 28.3042,
+  "longitude" : -16.8405,
+  "compatibleDepartureAirportCodes" : [ "GCLP", "GCTS", "GCXO" ],
+  "tags" : [ "mountain", "village", "ravine", "panoramic", "inter-island", "cross-country" ],
+  "scenicValue" : 92.0
+}, {
+  "id" : "tf-icod-drago",
+  "name" : "Icod de los Vinos y Drago Milenario",
+  "latitude" : 28.3667,
+  "longitude" : -16.7227,
+  "compatibleDepartureAirportCodes" : [ "GCTS", "GCXO" ],
+  "tags" : [ "historic", "village", "island" ],
+  "scenicValue" : 80.0
+}, {
+  "id" : "tf-puerto-de-la-cruz",
+  "name" : "Puerto de la Cruz",
+  "latitude" : 28.4133,
+  "longitude" : -16.5482,
+  "compatibleDepartureAirportCodes" : [ "GCTS", "GCXO" ],
+  "tags" : [ "coast", "urban", "historic", "island" ],
+  "scenicValue" : 81.0
+}, {
+  "id" : "tf-playa-de-las-teresitas",
+  "name" : "Playa de Las Teresitas",
+  "latitude" : 28.5085,
+  "longitude" : -16.1853,
+  "compatibleDepartureAirportCodes" : [ "GCTS", "GCXO" ],
+  "tags" : [ "coast", "beach", "panoramic" ],
+  "scenicValue" : 84.0
+}, {
+  "id" : "tf-candelaria",
+  "name" : "Candelaria",
+  "latitude" : 28.3548,
+  "longitude" : -16.3727,
+  "compatibleDepartureAirportCodes" : [ "GCTS", "GCXO" ],
+  "tags" : [ "coast", "historic", "urban" ],
+  "scenicValue" : 77.0
+}, {
+  "id" : "tf-barranco-del-infierno",
+  "name" : "Barranco del Infierno",
+  "latitude" : 28.1228,
+  "longitude" : -16.7247,
+  "compatibleDepartureAirportCodes" : [ "GCTS", "GCXO" ],
+  "tags" : [ "ravine", "mountain", "short", "panoramic" ],
+  "scenicValue" : 86.0
+}, {
+  "id" : "tf-el-medano",
+  "name" : "El Medano",
+  "latitude" : 28.0465,
+  "longitude" : -16.536,
+  "compatibleDepartureAirportCodes" : [ "GCTS", "GCXO" ],
+  "tags" : [ "coast", "beach", "short", "island" ],
+  "scenicValue" : 78.0
+}, {
+  "id" : "tf-roque-cinchado",
+  "name" : "Roque Cinchado",
+  "latitude" : 28.2236,
+  "longitude" : -16.632,
+  "compatibleDepartureAirportCodes" : [ "GCTS", "GCXO" ],
+  "tags" : [ "volcano", "mountain", "panoramic" ],
+  "scenicValue" : 88.0
+}, {
+  "id" : "tf-santa-cruz",
+  "name" : "Santa Cruz de Tenerife",
+  "latitude" : 28.4636,
+  "longitude" : -16.2518,
+  "compatibleDepartureAirportCodes" : [ "GCLP", "GCTS", "GCXO" ],
+  "tags" : [ "urban", "coast", "historic", "inter-island", "cross-country" ],
+  "scenicValue" : 76.0
+} ]

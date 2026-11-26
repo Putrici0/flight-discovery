@@ -1,0 +1,16 @@
+[ {
+  "code" : "GCLP",
+  "name" : "Gran Canaria",
+  "latitude" : 27.9319,
+  "longitude" : -15.3866
+}, {
+  "code" : "GCTS",
+  "name" : "Tenerife Sur",
+  "latitude" : 28.0445,
+  "longitude" : -16.5725
+}, {
+  "code" : "GCXO",
+  "name" : "Tenerife Norte",
+  "latitude" : 28.4827,
+  "longitude" : -16.3415
+} ]

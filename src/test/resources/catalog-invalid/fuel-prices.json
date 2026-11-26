@@ -1,0 +1,1 @@
+{ "defaultPrices": [ { "fuelType": "AVGAS_100LL", "pricePerLiter": 2.8 } ], "airportPrices": [ { "airportCode": "ZZZZ", "fuelType": "AVGAS_100LL", "pricePerLiter": 2.8, "currency": "EUR", "source": "MOCK", "lastUpdated": "2026-08-30", "isMock": true } ] }
