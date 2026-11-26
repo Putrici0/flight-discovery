@@ -28,6 +28,7 @@ import flightdiscovery.paull.domain.model.Aircraft;
 import flightdiscovery.paull.domain.model.Airport;
 import flightdiscovery.paull.domain.model.AirportFuelPrice;
 import flightdiscovery.paull.domain.model.FlightRoute;
+import flightdiscovery.paull.domain.model.InterIslandPolicy;
 import flightdiscovery.paull.domain.model.FuelPrice;
 import flightdiscovery.paull.domain.model.FuelPriceSource;
 import flightdiscovery.paull.domain.model.RouteAviationWeatherSummary;
@@ -52,6 +53,8 @@ public class RecommendationService {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(RecommendationService.class);
     private static final int MIN_RECOMMENDATIONS = 3;
+    /** Si la mejor ruta usa menos de esta fraccion del tiempo util, se avisa al usuario. */
+    private static final double LOW_BEST_USAGE_WARNING_RATIO = 0.65;
     private static final double LOW_TIME_MARGIN_RATIO = 0.90;
     private static final double HIGH_COST_THRESHOLD_EUR = 150.0;
     private static final double SIGHTSEEING_TARGET_USEFUL_TIME_RATIO = 0.85;
@@ -303,14 +306,18 @@ public class RecommendationService {
         List<ScoredRoute> scoredRoutes = routesForScoring.stream()
                 .map(route -> new ScoredRoute(
                         route,
-                        toRecommendation(route, request, departureAirport, usefulAvailableTimeMinutes, cruiseSpeedKmh, fuelBurnLitersPerHour, fuelPrice, activeWeatherService)
+                        toRecommendation(route, request, departureAirport, usefulAvailableTimeMinutes, cruiseSpeedKmh, fuelBurnLitersPerHour, fuelPrice, activeWeatherService, generationResult.interIslandJustified())
                 ))
                 .toList();
         List<ScoredRoute> usefulTimeViableRoutes = scoredRoutes.stream()
                 .filter(scoredRoute -> recommendationTimeService.isWithinAllowedTime(scoredRoute.recommendation(), usefulAvailableTimeMinutes))
                 .filter(scoredRoute -> recommendationTimeService.landsBeforeDaylightLimit(scoredRoute.recommendation(), daylightLimit))
                 .toList();
-        RecommendationSelectionResult selectionResult = recommendationSelectionService.selectDiverseRecommendations(usefulTimeViableRoutes, request.preference());
+        RecommendationSelectionResult selectionResult = recommendationSelectionService.selectDiverseRecommendations(
+                usefulTimeViableRoutes,
+                request.preference(),
+                generationResult.interIslandJustified()
+        );
         List<ScoredRoute> viableScoredRoutes = selectionResult.selectedRoutes();
         List<RecommendedRouteResponse> viableRecommendations = viableScoredRoutes.stream()
                 .map(ScoredRoute::recommendation)
@@ -322,6 +329,7 @@ public class RecommendationService {
                 viableRecommendations.size());
 
         return new RecommendationRun(
+                request.preference(),
                 aircraft,
                 departureAirport,
                 fuelPrice,
@@ -411,7 +419,8 @@ public class RecommendationService {
             double cruiseSpeedKmh,
             double fuelBurnLitersPerHour,
             FuelPrice fuelPrice,
-            WeatherService activeWeatherService
+            WeatherService activeWeatherService,
+            boolean interIslandAllowed
     ) {
         double approximateDistanceKm = routeCalculationService.totalDistanceKm(route);
         double baseFlightTimeHours = routeCalculationService.estimatedTimeHours(approximateDistanceKm, cruiseSpeedKmh);
@@ -462,7 +471,8 @@ public class RecommendationService {
                 estimatedCost,
                 request.preference(),
                 weatherData.weatherScore(),
-                orientationAnalysis.orientationScore()
+                orientationAnalysis.orientationScore(),
+                interIslandAllowed
         );
         double totalScore = score.totalScore();
 
@@ -510,7 +520,7 @@ public class RecommendationService {
                 routeWeatherSummary,
                 aviationWeather,
                 score,
-                explanation(route, request, usefulFlightTimeMinutes, estimatedTimeMinutes, sightseeingTimeMinutes, estimatedFuelLiters, estimatedCost, score, weatherData, orientationAnalysis),
+                explanation(route, request, usefulFlightTimeMinutes, estimatedTimeMinutes, sightseeingTimeMinutes, estimatedFuelLiters, estimatedCost, score, weatherData, orientationAnalysis, interIslandAllowed),
                 routeWarnings(estimatedTimeMinutes, usefulFlightTimeMinutes, estimatedCost, weatherData)
         );
     }
@@ -552,6 +562,17 @@ public class RecommendationService {
                     + " min para aterrizar antes de las " + formatClock(limit.latestLandingTime())
                     + " (fin del crepusculo civil " + formatClock(limit.window().civilDusk())
                     + " menos " + recommendationTimeService.daylightLandingMarginMinutes() + " min de margen).");
+        }
+        double bestUsage = recommendations.stream()
+                .mapToDouble(recommendation -> recommendation.estimatedTimeMinutes() / Math.max(1.0, run.usefulAvailableTimeMinutes()))
+                .max()
+                .orElse(1.0);
+        boolean shortPreference = run.preference() != null && run.preference().trim().equalsIgnoreCase("short");
+        if (!recommendations.isEmpty() && !shortPreference && bestUsage < LOW_BEST_USAGE_WARNING_RATIO) {
+            warnings.add("Con el catalogo actual, desde " + run.departureAirport().code()
+                    + " ninguna ruta llega a aprovechar bien los " + Math.round(run.usefulAvailableTimeMinutes())
+                    + " min de tiempo util: la mas larga usa un " + Math.round(bestUsage * 100.0)
+                    + " %. Puedes reducir el tiempo disponible o elegir otro aeropuerto de salida.");
         }
         if (recommendations.size() < MIN_RECOMMENDATIONS) {
             warnings.add("Solo se han encontrado " + recommendations.size() + " rutas que encajen en el tiempo util disponible ("
@@ -714,7 +735,8 @@ public class RecommendationService {
             double estimatedCost,
             RouteScore score,
             WeatherData weatherData,
-            RouteOrientationAnalysis orientationAnalysis
+            RouteOrientationAnalysis orientationAnalysis,
+            boolean interIslandAllowed
     ) {
         String timeFit = recommendationTimeService.timeFitText(estimatedTimeMinutes, usefulFlightTimeMinutes);
         String scenicFit = score.scenicScore() >= 85.0
@@ -740,9 +762,11 @@ public class RecommendationService {
                 ? ", incluyendo " + round(sightseeingTimeMinutes) + " minutos de observacion escenica local"
                 : "";
         String sunFit = " " + orientationAnalysis.favorableReason();
-        String routeExperience = isInterIslandRoute(route) && !isInterIslandPreference(request.preference())
-                ? " Es una travesia entre islas, por lo que se prioriza por debajo de rutas locales salvo preferencia explicita."
-                : "";
+        String routeExperience = !InterIslandPolicy.isInterIslandRoute(route)
+                ? ""
+                : interIslandAllowed
+                ? " Es una travesia entre islas: se propone porque las rutas locales no llegan a aprovechar el tiempo disponible o porque la has pedido."
+                : " Es una travesia entre islas, por lo que se prioriza por debajo de rutas locales salvo preferencia explicita.";
 
         return "Esta ruta " + timeFit + ", tiene " + scenicFit
                 + ", " + costFit + ", " + weatherFit + " y " + preferenceFit + ". Se estiman "
@@ -768,24 +792,6 @@ public class RecommendationService {
                 .anyMatch(tag -> tag.equalsIgnoreCase(preference.trim()));
     }
 
-    private boolean isInterIslandRoute(FlightRoute route) {
-        return route.tags().stream()
-                .anyMatch(tag -> tag.equalsIgnoreCase("inter-island") || tag.equalsIgnoreCase("islands"));
-    }
-
-    private boolean isInterIslandPreference(String preference) {
-        if (preference == null || preference.isBlank()) {
-            return false;
-        }
-
-        String normalizedPreference = preference.trim().toLowerCase();
-
-        return normalizedPreference.equals("inter-island")
-                || normalizedPreference.equals("islands")
-                || normalizedPreference.equals("cross-country")
-                || normalizedPreference.equals("adventure");
-    }
-
     private double round(double value) {
         return Math.round(value * 100.0) / 100.0;
     }
@@ -799,6 +805,7 @@ public class RecommendationService {
     }
 
     private record RecommendationRun(
+            String preference,
             Aircraft aircraft,
             Airport departureAirport,
             FuelPrice fuelPrice,

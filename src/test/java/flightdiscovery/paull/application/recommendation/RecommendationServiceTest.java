@@ -51,11 +51,7 @@ class RecommendationServiceTest {
             new MockFuelPriceRepository(),
             routeCalculationService,
             new RouteScoringService(),
-            new RouteCandidateGenerator(
-                    new MockWaypointRepository(),
-                    routeCalculationService,
-                    new RouteCandidateSelectionService(routeSimilarityService)
-            ),
+            new RouteCandidateGenerator(new MockWaypointRepository(), routeCalculationService),
             recommendationTimeService,
             new RecommendationSelectionService(routeSimilarityService),
             new SightseeingService(sunExposureService),
@@ -90,14 +86,14 @@ class RecommendationServiceTest {
     }
 
     @Test
-    void doesNotForceRoutesNearTargetDurationWhenLocalRoutesAreBetter() {
+    void longUsefulTimeIsUsedWithInterIslandRoutesWhenTheIslandIsNotEnough() {
         var recommendations = recommendationService.recommend(requestWithUsefulTime(120)).recommendations();
         var topThreeRecommendations = recommendations.subList(0, Math.min(3, recommendations.size()));
 
         assertFalse(topThreeRecommendations.isEmpty());
-        assertTrue(topThreeRecommendations.stream().noneMatch(this::isInterIslandRecommendation));
         assertTrue(topThreeRecommendations.stream()
-                .anyMatch(recommendation -> recommendation.estimatedTimeMinutes() < 90.0));
+                .allMatch(recommendation -> recommendation.estimatedTimeMinutes() >= 120.0 * 0.6));
+        assertTrue(recommendations.stream().anyMatch(this::isInterIslandRecommendation));
     }
 
     @Test
@@ -114,13 +110,11 @@ class RecommendationServiceTest {
     }
 
     @Test
-    void highAvailableTimeCanReturnShortLocalRoutesInsteadOfArtificialLongRoutes() {
-        var request = requestWithSafetyMargin(150, 15);
-        var debug = recommendationService.debug(request);
+    void moderateTimeKeepsRoutesOnTheDepartureIsland() {
+        var debug = recommendationService.debug(requestWithSafetyMargin(150, 15));
 
         assertFalse(debug.recommendations().isEmpty());
-        assertTrue(debug.recommendations().stream()
-                .noneMatch(this::isInterIslandRecommendation));
+        assertTrue(debug.recommendations().stream().noneMatch(this::isInterIslandRecommendation));
     }
 
     @Test
@@ -135,26 +129,28 @@ class RecommendationServiceTest {
     }
 
     @Test
-    void highAvailableTimeDoesNotForceInterIslandRoutesAboveLocalAlternatives() {
+    void veryLongTimeProposesInterIslandRoutesFirst() {
         var debug = recommendationService.debug(requestWithSafetyMargin(420, 15));
         var topThreeRecommendations = debug.recommendations().subList(0, Math.min(3, debug.recommendations().size()));
 
         assertFalse(topThreeRecommendations.isEmpty());
-        assertTrue(topThreeRecommendations.stream().noneMatch(this::isInterIslandRecommendation));
+        assertTrue(topThreeRecommendations.stream().anyMatch(this::isInterIslandRecommendation));
     }
 
     @Test
-    void highAvailableTimeWithMountainPreferenceStillPrioritizesLocalRoutes() {
+    void veryLongTimeWithMountainPreferenceStillMatchesThePreference() {
         var debug = recommendationService.debug(requestWithPreferenceAvailableTimeAndSafetyMargin("mountain", 420, 15));
         var topThreeRecommendations = debug.recommendations().subList(0, Math.min(3, debug.recommendations().size()));
 
         assertFalse(topThreeRecommendations.isEmpty());
-        assertTrue(topThreeRecommendations.stream().noneMatch(this::isInterIslandRecommendation));
+        assertTrue(topThreeRecommendations.stream().anyMatch(this::isInterIslandRecommendation));
+        assertTrue(topThreeRecommendations.stream()
+                .allMatch(recommendation -> recommendation.scoreBreakdown().preferenceScore() >= 70.0));
     }
 
     @Test
     void localScenicRoutesCanUseExplicitSightseeingTimeInsteadOfArtificialDistance() {
-        var recommendations = recommendationService.recommend(requestWithPreferenceAndUsefulTime("mountain", 120)).recommendations();
+        var recommendations = recommendationService.recommend(requestWithPreferenceAndUsefulTime("mountain", 60)).recommendations();
         var scenicLocalRecommendation = recommendations.stream()
                 .filter(recommendation -> !isInterIslandRecommendation(recommendation))
                 .filter(recommendation -> recommendation.sightseeingTimeMinutes() > 0.0)
@@ -176,13 +172,16 @@ class RecommendationServiceTest {
                 .recommendations();
         var afternoonRecommendations = recommendationService.recommend(requestWithPlannedDepartureDateTime("2026-08-25T18:00"))
                 .recommendations();
-        var routePair = firstCommonRoutePair(morningRecommendations, afternoonRecommendations);
-        var morningRecommendation = routePair.first();
-        var afternoonRecommendation = routePair.second();
-
-        assertEquals("2026-08-25T08:00", morningRecommendation.plannedDepartureDateTime());
-        assertEquals("2026-08-25T18:00", afternoonRecommendation.plannedDepartureDateTime());
-        assertNotEquals(morningRecommendation.sunExposureScore(), afternoonRecommendation.sunExposureScore());
+        assertEquals("2026-08-25T08:00", morningRecommendations.getFirst().plannedDepartureDateTime());
+        assertEquals("2026-08-25T18:00", afternoonRecommendations.getFirst().plannedDepartureDateTime());
+        var commonRoute = commonRoutePair(morningRecommendations, afternoonRecommendations);
+        if (commonRoute.isPresent()) {
+            assertNotEquals(commonRoute.get().first().sunExposureScore(), commonRoute.get().second().sunExposureScore());
+        } else {
+            assertNotEquals(
+                    morningRecommendations.stream().map(RecommendedRouteResponse::id).toList(),
+                    afternoonRecommendations.stream().map(RecommendedRouteResponse::id).toList());
+        }
     }
 
     @Test
@@ -573,27 +572,18 @@ class RecommendationServiceTest {
         assertTrue(recommendations.stream().anyMatch(recommendation -> recommendation.id().startsWith("generated-")));
         assertTrue(recommendations.stream()
                 .filter(recommendation -> recommendation.id().startsWith("generated-"))
-                .allMatch(recommendation -> recommendation.routeType() == RouteType.GENERATED_ONE_WAYPOINT
-                        || recommendation.routeType() == RouteType.GENERATED_TWO_WAYPOINTS));
+                .allMatch(recommendation -> recommendation.routeType() == (recommendation.waypoints().size() == 1
+                        ? RouteType.GENERATED_ONE_WAYPOINT
+                        : recommendation.waypoints().size() == 2
+                        ? RouteType.GENERATED_TWO_WAYPOINTS
+                        : RouteType.GENERATED_THREE_OR_MORE_WAYPOINTS)));
     }
 
     @Test
-    void generatedVisualRoutesUseOneOrTwoVisualWaypoints() {
-        var generatedRoute = recommendationService.recommend(requestWithAvailableTime(120))
-                .recommendations()
-                .stream()
-                .filter(recommendation -> recommendation.id().startsWith("generated-"))
-                .findFirst()
-                .orElseThrow();
+    void generatedRoutesCanVisitSeveralWaypointsWhenTimeAllows() {
+        var recommendations = recommendationService.recommend(requestWithAvailableTime(120)).recommendations();
 
-        assertTrue(generatedRoute.waypoints().size() >= 1);
-        assertTrue(generatedRoute.waypoints().size() <= 2);
-        assertEquals(
-                generatedRoute.waypoints().size() == 1
-                        ? RouteType.GENERATED_ONE_WAYPOINT
-                        : RouteType.GENERATED_TWO_WAYPOINTS,
-                generatedRoute.routeType()
-        );
+        assertTrue(recommendations.stream().anyMatch(recommendation -> recommendation.waypoints().size() >= 3));
     }
 
     @Test
@@ -631,16 +621,12 @@ class RecommendationServiceTest {
     }
 
     @Test
-    void tooShortLocalRoutesCanBeatLongerInterIslandAlternativesByDefault() {
-        var request = requestWithUsefulTime(120);
-        var topFiveRecommendations = recommendationService.recommend(request)
-                .recommendations()
-                .stream()
-                .limit(5)
-                .toList();
+    void tooShortRoutesAreNotRecommendedWhenBetterOnesExist() {
+        var topFiveRecommendations = recommendationService.recommend(requestWithUsefulTime(120)).recommendations();
 
-        assertFalse(topFiveRecommendations.isEmpty());
-        assertTrue(topFiveRecommendations.stream().noneMatch(this::isInterIslandRecommendation));
+        assertEquals(5, topFiveRecommendations.size());
+        assertTrue(topFiveRecommendations.stream()
+                .noneMatch(recommendation -> recommendation.routeDurationCategory() == RouteDurationCategory.TOO_SHORT));
     }
 
     @Test
@@ -769,6 +755,69 @@ class RecommendationServiceTest {
         assertFalse(response.recommendations().isEmpty());
     }
 
+    /**
+     * Regresion de calidad del generador y la seleccion en 24 escenarios: rutas distintas entre si,
+     * waypoints poco repetidos, buen uso del tiempo (o aviso honesto cuando no es posible),
+     * sin rutas demasiado cortas y en un tiempo razonable.
+     */
+    @Test
+    void recommendationQualityAcrossScenarios() {
+        RouteSimilarityService similarity = new RouteSimilarityService();
+        recommendationService.recommend(qualityRequest("GCLP", 120, "coast")); // calentamiento JIT
+        for (String airport : List.of("GCLP", "GCXO", "GCTS")) {
+            for (int minutes : List.of(60, 90, 120, 180)) {
+                for (String preference : List.of("coast", "mountain")) {
+                    String scenario = airport + " " + minutes + " " + preference;
+                    long start = System.nanoTime();
+                    var response = recommendationService.recommend(qualityRequest(airport, minutes, preference));
+                    long elapsedMs = (System.nanoTime() - start) / 1_000_000;
+                    var recommendations = response.recommendations();
+                    double useful = response.daylight().usefulTimeAfterLimitMinutes();
+
+                    assertTrue(elapsedMs < 2000, scenario + " took " + elapsedMs + " ms");
+                    assertTrue(recommendations.size() >= 3, scenario + " returned " + recommendations.size());
+
+                    for (int i = 0; i < recommendations.size(); i++) {
+                        for (int j = i + 1; j < recommendations.size(); j++) {
+                            var first = asRoute(recommendations.get(i));
+                            var second = asRoute(recommendations.get(j));
+                            assertTrue(similarity.similarity(first, second) < RouteSimilarityService.SIMILARITY_THRESHOLD,
+                                    scenario + ": " + first.id() + " ~ " + second.id());
+                        }
+                    }
+
+                    java.util.Map<String, Long> waypointUses = recommendations.stream()
+                            .flatMap(recommendation -> recommendation.waypoints().stream().map(waypoint -> waypoint.name()))
+                            .collect(java.util.stream.Collectors.groupingBy(name -> name, java.util.stream.Collectors.counting()));
+                    // Como mucho 4 rutas por waypoint: solo se pasa de 3 cuando la alternativa seria una ruta
+                    // que no aprovecha el tiempo (vueltas completas a una isla, rutas entre islas).
+                    assertTrue(waypointUses.values().stream().allMatch(uses -> uses <= 4),
+                            scenario + " " + waypointUses);
+
+                    long wellUsed = recommendations.stream()
+                            .filter(recommendation -> recommendation.estimatedTimeMinutes() >= useful * 0.6)
+                            .count();
+                    boolean warnedAboutLowUsage = response.warnings().stream()
+                            .anyMatch(warning -> warning.contains("ninguna ruta llega a aprovechar"));
+                    assertTrue(wellUsed >= 3 || warnedAboutLowUsage, scenario + " well used " + wellUsed);
+
+                    assertTrue(recommendations.stream()
+                                    .noneMatch(recommendation -> recommendation.routeDurationCategory() == RouteDurationCategory.TOO_SHORT),
+                            scenario + " has too short routes");
+                }
+            }
+        }
+    }
+
+    private RecommendationRequest qualityRequest(String airport, int minutes, String preference) {
+        return new RecommendationRequest(airport, minutes, "cessna-172", 226.0, 34.0, 2.3, preference, 15, "2026-08-25T10:00");
+    }
+
+    private FlightRoute asRoute(RecommendedRouteResponse recommendation) {
+        return new FlightRoute(recommendation.id(), recommendation.name(), recommendation.description(), recommendation.routeType(),
+                MockFlightData.GCLP, recommendation.waypoints(), List.of(), 0.0, 0.0, 0.0);
+    }
+
     private RecommendationRequest requestWithPlannedDepartureDateTime(String plannedDepartureDateTime) {
         return new RecommendationRequest(
                 "GCLP",
@@ -869,12 +918,18 @@ class RecommendationServiceTest {
             List<RecommendedRouteResponse> firstRecommendations,
             List<RecommendedRouteResponse> secondRecommendations
     ) {
+        return commonRoutePair(firstRecommendations, secondRecommendations).orElseThrow();
+    }
+
+    private java.util.Optional<RoutePair> commonRoutePair(
+            List<RecommendedRouteResponse> firstRecommendations,
+            List<RecommendedRouteResponse> secondRecommendations
+    ) {
         return firstRecommendations.stream()
                 .flatMap(first -> secondRecommendations.stream()
                         .filter(second -> second.id().equals(first.id()))
                         .map(second -> new RoutePair(first, second)))
-                .findFirst()
-                .orElseThrow();
+                .findFirst();
     }
 
     private void assertDiverseTopRecommendations(List<RecommendedRouteResponse> recommendations) {

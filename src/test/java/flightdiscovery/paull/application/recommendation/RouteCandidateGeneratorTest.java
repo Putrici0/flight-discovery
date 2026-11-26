@@ -4,422 +4,325 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 import org.junit.jupiter.api.Test;
 
 import flightdiscovery.paull.domain.calculation.RouteCalculationService;
+import flightdiscovery.paull.domain.geo.CanaryIsland;
 import flightdiscovery.paull.domain.mock.MockFlightData;
 import flightdiscovery.paull.domain.model.FlightRoute;
+import flightdiscovery.paull.domain.model.InterIslandPolicy;
 import flightdiscovery.paull.domain.model.RouteType;
+import flightdiscovery.paull.domain.model.Waypoint;
 import flightdiscovery.paull.domain.repository.MockWaypointRepository;
 
 class RouteCandidateGeneratorTest {
 
+    private static final double SPEED = 226.0;
+
     private final RouteCalculationService routeCalculationService = new RouteCalculationService();
-    private final RouteCandidateGenerator generator = new RouteCandidateGenerator(
-            new MockWaypointRepository(),
-            routeCalculationService,
-            new RouteCandidateSelectionService(new RouteSimilarityService(routeCalculationService))
-    );
+    private final RouteSimilarityService similarityService = new RouteSimilarityService();
+    private final RouteCandidateGenerator generator = new RouteCandidateGenerator(new MockWaypointRepository(), routeCalculationService);
+
+    // ------------------------------------------------------------------ estructura de las rutas
 
     @Test
-    void generatesScenicRoutesWithLimitedWaypointCount() {
-        var routes = generator.generate(MockFlightData.GCLP, 80, 226.0, "coast");
+    void routesAreCircularFromTheDepartureAirport() {
+        List<FlightRoute> routes = generator.generate(MockFlightData.GCLP, 90, SPEED, "coast");
 
-        assertTrue(routes.stream().anyMatch(route -> route.id().startsWith("generated-")));
+        assertFalse(routes.isEmpty());
         assertTrue(routes.stream().allMatch(route -> route.departureAirport().code().equals("GCLP")));
-        assertTrue(routes.stream().anyMatch(route -> route.waypoints().size() == 1));
-        assertTrue(routes.stream()
-                .filter(route -> route.waypoints().size() == 1)
-                .allMatch(route -> route.routeType() == RouteType.GENERATED_ONE_WAYPOINT));
-        assertTrue(routes.stream().allMatch(route -> route.waypoints().size() <= 5));
-        assertTrue(routes.stream().anyMatch(route -> route.id().startsWith("generated-corridor-")
-                && route.waypoints().size() > 1));
+        assertTrue(routes.stream().allMatch(route -> route.id().startsWith("generated-")));
     }
 
     @Test
-    void generatesOneWaypointRouteForEachCompatibleWaypoint() {
-        var routes = generator.generate(MockFlightData.GCLP, 480, 226.0, "coast");
-        var oneWaypointRoutes = routes.stream()
-                .filter(route -> route.routeType() == RouteType.GENERATED_ONE_WAYPOINT)
-                .toList();
-
-        assertFalse(oneWaypointRoutes.isEmpty());
-        assertTrue(oneWaypointRoutes.stream().allMatch(route -> route.id().startsWith("generated-one-gclp-")));
-        assertEquals(oneWaypointRoutes.size(), oneWaypointRoutes.stream().map(route -> route.id()).distinct().count());
+    void routesNeverRepeatAWaypoint() {
+        for (double minutes : List.of(30.0, 90.0, 180.0)) {
+            List<FlightRoute> routes = generator.generate(MockFlightData.GCLP, minutes, SPEED, "panoramic");
+            assertTrue(routes.stream().allMatch(route -> route.waypoints().size()
+                    == route.waypoints().stream().map(Waypoint::name).distinct().count()));
+        }
     }
 
     @Test
-    void onlyUsesWaypointsCompatibleWithDepartureAirport() {
-        var routes = generator.generate(MockFlightData.GCLP, 480, 226.0, "coast");
+    void routeTypeAndIdMatchWaypointCount() {
+        List<FlightRoute> routes = generator.generate(MockFlightData.GCLP, 120, SPEED, "coast");
 
-        assertTrue(routes.stream().allMatch(route -> route.departureAirport().code().equals("GCLP")));
-        assertFalse(routes.stream()
-                .flatMap(route -> route.waypoints().stream())
-                .anyMatch(waypoint -> waypoint.name().equals("Teide") || waypoint.name().equals("Costa Adeje")));
+        for (FlightRoute route : routes) {
+            int size = route.waypoints().size();
+            RouteType expected = size == 1 ? RouteType.GENERATED_ONE_WAYPOINT
+                    : size == 2 ? RouteType.GENERATED_TWO_WAYPOINTS
+                    : RouteType.GENERATED_THREE_OR_MORE_WAYPOINTS;
+            assertEquals(expected, route.routeType(), route.id());
+            String prefix = size == 1 ? "generated-one-gclp-" : size == 2 ? "generated-two-gclp-" : "generated-three-plus-gclp-";
+            assertTrue(route.id().startsWith(prefix), route.id());
+        }
+        assertEquals(routes.size(), routes.stream().map(FlightRoute::id).distinct().count());
     }
 
     @Test
-    void doesNotUseInterIslandWaypointsUnlessPreferenceRequestsThem() {
-        var routes = generator.generate(MockFlightData.GCLP, 180, 226.0, "coast");
+    void routesRespectWaypointLimitAndKeepTagsAndScenicValue() {
+        List<FlightRoute> routes = generator.generate(MockFlightData.GCLP, 180, SPEED, "mountain");
 
-        assertFalse(routes.stream()
-                .flatMap(route -> route.waypoints().stream())
-                .anyMatch(waypoint -> waypoint.name().equals("Isla de Lobos")
-                        || waypoint.name().equals("Costa oeste de Fuerteventura")
-                        || waypoint.name().equals("Costa sur de Lanzarote")
-                        || waypoint.name().equals("Punta de Papagayo")));
+        assertTrue(routes.stream().allMatch(route -> route.waypoints().size() <= RouteCandidateGenerator.MAX_WAYPOINTS_PER_ROUTE));
+        assertTrue(routes.stream().allMatch(route -> !route.tags().isEmpty() && route.scenicScore() > 0.0));
+        assertTrue(routes.stream().allMatch(route -> route.tags().size() == route.tags().stream().distinct().count()));
     }
 
     @Test
-    void usesInterIslandWaypointsWhenPreferenceRequestsThem() {
-        var routes = generator.generate(MockFlightData.GCLP, 180, 226.0, "inter-island");
+    void everyMultiWaypointRouteIsReturnedInBothDirections() {
+        List<FlightRoute> routes = generator.generate(MockFlightData.GCLP, 120, SPEED, "coast");
+        Set<String> ids = routes.stream().map(FlightRoute::id).collect(Collectors.toSet());
 
-        assertTrue(routes.stream()
-                .flatMap(route -> route.waypoints().stream())
-                .anyMatch(waypoint -> waypoint.name().equals("Isla de Lobos")
-                        || waypoint.name().equals("Costa oeste de Fuerteventura")
-                        || waypoint.name().equals("Costa sur de Lanzarote")
-                        || waypoint.name().equals("Punta de Papagayo")));
+        routes.stream()
+                .filter(route -> route.waypoints().size() > 1 && !route.id().endsWith("-reverse"))
+                .forEach(route -> assertTrue(ids.contains(route.id() + "-reverse"), route.id()));
+    }
+
+    // ------------------------------------------------------------------ tiempo
+
+    @Test
+    void allRoutesFitTheTimeLimit() {
+        for (double minutes : List.of(20.0, 60.0, 120.0, 200.0)) {
+            List<FlightRoute> routes = generator.generate(MockFlightData.GCLP, minutes, SPEED, "coast");
+            assertTrue(routes.stream().allMatch(route -> estimatedMinutes(route) <= minutes * 1.25 + 0.01),
+                    "limit for " + minutes);
+        }
     }
 
     @Test
-    void oneWaypointRoutesAreCircularFromDepartureToWaypointAndBack() {
-        var route = generator.generate(MockFlightData.GCLP, 64, 226.0, "coast").stream()
-                .filter(candidate -> candidate.routeType() == RouteType.GENERATED_ONE_WAYPOINT)
-                .findFirst()
-                .orElseThrow();
-        var waypoint = route.waypoints().getFirst();
-        double expectedDistance = routeCalculationService.haversineKm(
-                route.departureAirport().latitude(),
-                route.departureAirport().longitude(),
-                waypoint.latitude(),
-                waypoint.longitude()
-        ) * 2.0;
+    void moreTimeProducesLongerRoutes() {
+        double shortBest = longest(generator.generate(MockFlightData.GCLP, 30, SPEED, "coast"));
+        double longBest = longest(generator.generate(MockFlightData.GCLP, 120, SPEED, "coast"));
 
-        assertEquals(1, route.waypoints().size());
-        assertEquals(expectedDistance, routeCalculationService.totalDistanceKm(route), 0.01);
+        assertTrue(longBest > shortBest * 2.0, shortBest + " vs " + longBest);
     }
 
     @Test
-    void generatesCircularRoutesWithTwoVisualWaypoints() {
-        var routes = generator.generate(MockFlightData.GCLP, 180, 226.0, "coast");
-
-        assertTrue(routes.stream().anyMatch(route -> route.waypoints().size() == 2));
-        assertTrue(routes.stream()
-                .filter(route -> route.waypoints().size() == 2)
-                .allMatch(route -> route.routeType() == RouteType.GENERATED_TWO_WAYPOINTS));
+    void bestRoutesUseMostOfTheUsefulTime() {
+        // Los primeros candidatos (mejor valorados) deben acercarse al objetivo del 85 % del tiempo util,
+        // contando el tiempo de observacion que se anadira despues (hasta 30 min en rutas locales).
+        for (double minutes : List.of(40.0, 60.0, 90.0)) {
+            List<FlightRoute> routes = generator.generate(MockFlightData.GCLP, minutes, SPEED, "coast");
+            double best = longest(routes);
+            assertTrue(best + 30.0 >= minutes * 0.7, "useful " + minutes + " best base " + best);
+        }
     }
 
     @Test
-    void twoWaypointRoutesHaveUniqueIdsAndDoNotRepeatWaypoints() {
-        var twoWaypointRoutes = generator.generate(MockFlightData.GCLP, 480, 226.0, "coast").stream()
-                .filter(route -> route.routeType() == RouteType.GENERATED_TWO_WAYPOINTS)
-                .toList();
-
-        assertFalse(twoWaypointRoutes.isEmpty());
-        assertEquals(twoWaypointRoutes.size(), twoWaypointRoutes.stream().map(route -> route.id()).distinct().count());
-        assertTrue(twoWaypointRoutes.stream().allMatch(route -> route.id().startsWith("generated-two-gclp-")));
-        assertTrue(twoWaypointRoutes.stream().allMatch(route -> !route.waypoints().get(0).name().equals(route.waypoints().get(1).name())));
+    void shortUsefulTimeStillReturnsRoutes() {
+        assertFalse(generator.generate(MockFlightData.GCLP, 15, SPEED, "coast").isEmpty());
     }
 
-    @Test
-    void generatedRoutesNeverRepeatWaypointsWithinSameRoute() {
-        var routes = generator.generate(MockFlightData.GCLP, 480, 226.0, "coast");
-
-        assertTrue(routes.stream().allMatch(route -> route.waypoints().size() == route.waypoints().stream()
-                .map(waypoint -> waypoint.name().toLowerCase())
-                .distinct()
-                .count()));
-    }
+    // ------------------------------------------------------------------ diversidad
 
     @Test
-    void doesNotGenerateCombinatorialThreeOrMoreWaypointRoutesWhenUsefulTimeIsBelowNinetyMinutes() {
-        var routes = generator.generate(MockFlightData.GCLP, 89, 226.0, "coast");
-
-        assertTrue(routes.stream()
-                .noneMatch(route -> route.id().startsWith("generated-three-plus-")));
-        assertTrue(routes.stream()
-                .anyMatch(route -> route.id().startsWith("generated-corridor-")));
-    }
-
-    @Test
-    void generatesThreeOrMoreWaypointRoutesWhenUsefulTimeIsHighEnough() {
-        var routes = generator.generate(MockFlightData.GCLP, 180, 226.0, "coast");
-        var threeOrMoreWaypointRoute = routes.stream()
-                .filter(route -> route.routeType() == RouteType.GENERATED_THREE_OR_MORE_WAYPOINTS)
-                .findFirst()
-                .orElseThrow();
-
-        assertTrue(threeOrMoreWaypointRoute.id().startsWith("generated-three-plus-gclp-"));
-        assertTrue(threeOrMoreWaypointRoute.waypoints().size() >= 3);
-        assertEquals(
-                threeOrMoreWaypointRoute.waypoints().size(),
-                threeOrMoreWaypointRoute.waypoints().stream()
-                        .map(waypoint -> waypoint.name().toLowerCase())
-                        .distinct()
-                        .count()
-        );
-    }
-
-    @Test
-    void threeOrMoreWaypointGenerationKeepsCandidateVolumeBoundedBeforeTimeFiltering() {
-        var result = generator.generateWithDebug(MockFlightData.GCLP, 180, 226.0, "coast");
-        int compatibleWaypointCount = result.compatibleWaypointCount();
-        int maximumGeneratedCandidates = compatibleWaypointCount
-                + 2 * (compatibleWaypointCount * (compatibleWaypointCount - 1) / 2
-                + 220
-                + 260
-                + 140);
-
-        assertTrue(result.generatedCandidateRoutes() <= maximumGeneratedCandidates);
-    }
-
-    @Test
-    void twoWaypointRoutesAreCircularThroughBothWaypoints() {
-        var route = generator.generate(MockFlightData.GCLP, 480, 226.0, "coast").stream()
-                .filter(candidate -> candidate.routeType() == RouteType.GENERATED_TWO_WAYPOINTS)
-                .findFirst()
-                .orElseThrow();
-        var firstWaypoint = route.waypoints().get(0);
-        var secondWaypoint = route.waypoints().get(1);
-        double expectedDistance = routeCalculationService.haversineKm(
-                route.departureAirport().latitude(),
-                route.departureAirport().longitude(),
-                firstWaypoint.latitude(),
-                firstWaypoint.longitude()
-        ) + routeCalculationService.haversineKm(
-                firstWaypoint.latitude(),
-                firstWaypoint.longitude(),
-                secondWaypoint.latitude(),
-                secondWaypoint.longitude()
-        ) + routeCalculationService.haversineKm(
-                secondWaypoint.latitude(),
-                secondWaypoint.longitude(),
-                route.departureAirport().latitude(),
-                route.departureAirport().longitude()
-        );
-
-        assertEquals(2, route.waypoints().size());
-        assertEquals(expectedDistance, routeCalculationService.totalDistanceKm(route), 0.01);
-    }
-
-    @Test
-    void twoWaypointRoutesMergeTagsAndAverageScenicValue() {
-        var route = generator.generate(MockFlightData.GCLP, 180, 226.0, "coast").stream()
-                .filter(candidate -> candidate.routeType() == RouteType.GENERATED_TWO_WAYPOINTS)
-                .filter(candidate -> candidate.tags().size() > 1)
-                .findFirst()
-                .orElseThrow();
-
-        assertEquals(route.tags().size(), route.tags().stream().distinct().count());
-        assertTrue(route.scenicScore() > 0.0);
-    }
-
-    @Test
-    void prioritizesTwoWaypointRoutesMatchingUserPreference() {
-        var routes = generator.generate(MockFlightData.GCLP, 480, 226.0, "mountain");
-        int firstNonMatchingIndex = -1;
+    void returnedCandidatesAreNotNearDuplicates() {
+        List<FlightRoute> routes = forwardOnly(generator.generate(MockFlightData.GCLP, 120, SPEED, "coast"));
 
         for (int i = 0; i < routes.size(); i++) {
-            if (!routes.get(i).tags().contains("mountain")) {
-                firstNonMatchingIndex = i;
-                break;
+            for (int j = i + 1; j < routes.size(); j++) {
+                assertTrue(similarityService.similarity(routes.get(i), routes.get(j)) < RouteSimilarityService.SIMILARITY_THRESHOLD,
+                        routes.get(i).id() + " ~ " + routes.get(j).id());
             }
         }
-
-        assertTrue(firstNonMatchingIndex == -1
-                || routes.subList(0, firstNonMatchingIndex).stream().allMatch(route -> route.tags().contains("mountain")));
     }
 
     @Test
-    void limitsGeneratedCandidatesToEightyRoutes() {
-        var routes = generator.generate(MockFlightData.GCLP, 480, 226.0, "panoramic");
+    void candidatesCoverDifferentAreasOfTheIsland() {
+        List<FlightRoute> routes = forwardOnly(generator.generate(MockFlightData.GCLP, 90, SPEED, "panoramic"));
+        Set<String> waypoints = routes.stream()
+                .flatMap(route -> route.waypoints().stream().map(Waypoint::name))
+                .collect(Collectors.toSet());
 
-        assertTrue(routes.size() <= 80);
+        assertTrue(routes.size() >= 15, "candidates " + routes.size());
+        assertTrue(waypoints.size() >= 25, "distinct waypoints " + waypoints.size());
     }
 
     @Test
-    void exposesManyGeneratedCandidatesBeforeSelectingDiverseSubset() {
-        var result = generator.generateWithDebug(MockFlightData.GCLP, 180, 226.0, "coast");
+    void preferenceChangesWhichCandidatesComeFirst() {
+        List<FlightRoute> coast = forwardOnly(generator.generate(MockFlightData.GCLP, 90, SPEED, "coast")).subList(0, 10);
+        List<FlightRoute> mountain = forwardOnly(generator.generate(MockFlightData.GCLP, 90, SPEED, "mountain")).subList(0, 10);
 
-        assertTrue(result.generatedCandidateRoutes() > 1000);
-        assertEquals(80, result.routes().size());
-        assertTrue(result.discardedRoutes().stream()
-                .anyMatch(discard -> discard.reason().contains("Too similar")));
+        assertTrue(coast.stream().filter(route -> route.tags().contains("coast")).count() >= 8);
+        assertTrue(mountain.stream().filter(route -> route.tags().contains("mountain")).count() >= 8);
+        assertFalse(new HashSet<>(ids(coast)).equals(new HashSet<>(ids(mountain))));
+    }
+
+    // ------------------------------------------------------------------ islas
+
+    @Test
+    void localRoutesStayOnTheDepartureIsland() {
+        List<FlightRoute> routes = generator.generate(MockFlightData.GCLP, 90, SPEED, "coast");
+
+        assertTrue(routes.stream().noneMatch(InterIslandPolicy::isInterIslandRoute));
+        assertTrue(routes.stream().flatMap(route -> route.waypoints().stream())
+                .allMatch(waypoint -> CanaryIsland.of(waypoint.latitude(), waypoint.longitude()) == CanaryIsland.GRAN_CANARIA));
     }
 
     @Test
-    void selectedGeneratedCandidatesAvoidNearlyIdenticalWaypointSets() {
-        var routes = generator.generate(MockFlightData.GCLP, 180, 226.0, "coast");
-        var signatures = routes.stream()
-                .map(route -> route.waypoints().stream()
-                        .map(waypoint -> waypoint.name().toLowerCase())
-                        .sorted()
-                        .reduce((first, second) -> first + "|" + second)
-                        .orElse(route.id()))
-                .toList();
+    void tenerifeLandmarksAreLocalWhenDepartingFromTenerife() {
+        // Antes el Teide estaba marcado como "inter-island" y nunca se proponia saliendo de Tenerife.
+        List<FlightRoute> routes = generator.generate(MockFlightData.GCXO, 90, SPEED, "mountain");
 
-        assertEquals(signatures.size(), signatures.stream().distinct().count());
+        assertTrue(routes.stream().anyMatch(route -> route.waypoints().stream().anyMatch(waypoint -> waypoint.name().equals("Teide"))));
+        assertTrue(routes.stream().noneMatch(InterIslandPolicy::isInterIslandRoute));
     }
 
     @Test
-    void onlyGeneratesRoutesThatFitAvailableTimeTolerance() {
-        int availableTimeMinutes = 20;
-        var routes = generator.generate(MockFlightData.GCLP, availableTimeMinutes, 226.0, "coast");
+    void interIslandRoutesAppearWhenTheIslandCannotFillTheTime() {
+        RouteGenerationResult result = generator.generateWithDebug(MockFlightData.GCLP, 166, SPEED, "coast");
 
-        assertTrue(routes.stream().allMatch(route -> {
-            double distanceKm = routeCalculationService.totalDistanceKm(route);
-            double estimatedHours = routeCalculationService.estimatedTimeHours(distanceKm, 226.0);
-            double estimatedMinutes = routeCalculationService.estimatedTimeMinutes(estimatedHours);
-
-            return estimatedMinutes <= availableTimeMinutes * 1.25;
-        }));
+        assertTrue(result.interIslandJustified());
+        assertTrue(result.routes().stream().anyMatch(InterIslandPolicy::isInterIslandRoute));
+        assertTrue(result.routes().stream()
+                .filter(InterIslandPolicy::isInterIslandRoute)
+                .allMatch(route -> route.tags().contains(InterIslandPolicy.INTER_ISLAND_TAG)));
     }
 
     @Test
-    void generatedCandidatesCoverMultipleDurationBandsWhenAvailable() {
-        int availableTimeMinutes = 20;
-        var routes = generator.generate(MockFlightData.GCLP, availableTimeMinutes, 226.0, "coast");
-        var bands = routes.stream()
-                .map(route -> durationBand(route, availableTimeMinutes))
-                .distinct()
-                .toList();
+    void interIslandRoutesAreNotGeneratedWhenTheIslandIsEnough() {
+        RouteGenerationResult result = generator.generateWithDebug(MockFlightData.GCLP, 60, SPEED, "coast");
 
-        assertTrue(bands.contains("short"));
-        assertTrue(bands.contains("medium"));
-        assertTrue(bands.contains("long"));
-        assertTrue(bands.contains("extended"));
+        assertFalse(result.interIslandJustified());
+        assertTrue(result.routes().stream().noneMatch(InterIslandPolicy::isInterIslandRoute));
     }
 
     @Test
-    void prioritizesTimeFitInsteadOfAlwaysReturningShortestRoutesFirst() {
-        int availableTimeMinutes = 20;
-        var routes = generator.generate(MockFlightData.GCLP, availableTimeMinutes, 226.0, "coast");
-        double firstRouteMinutes = estimatedTimeMinutes(routes.getFirst(), 226.0);
-        double shortestRouteMinutes = routes.stream()
-                .mapToDouble(route -> estimatedTimeMinutes(route, 226.0))
-                .min()
-                .orElseThrow();
+    void interIslandPreferenceEnablesInterIslandRoutes() {
+        RouteGenerationResult result = generator.generateWithDebug(MockFlightData.GCLP, 120, SPEED, "inter-island");
 
-        assertTrue(firstRouteMinutes > shortestRouteMinutes);
-        assertTrue(firstRouteMinutes >= availableTimeMinutes * 0.75);
+        assertTrue(result.interIslandJustified());
+        assertTrue(result.routes().stream().anyMatch(InterIslandPolicy::isInterIslandRoute));
     }
+
+    // ------------------------------------------------------------------ geometria
 
     @Test
-    void keepsVisualWaypointTagsAndScenicValueInGeneratedRoute() {
-        var route = generator.generate(MockFlightData.GCLP, 120, 226.0, "coast").getFirst();
+    void routesDoNotMakeNearUTurnsBetweenWaypoints() {
+        List<FlightRoute> routes = generator.generate(MockFlightData.GCLP, 150, SPEED, "panoramic");
 
-        assertTrue(route.tags().size() > 0);
-        assertTrue(route.scenicScore() > 0.0);
-        assertTrue(route.waypoints().size() > 0);
-    }
-
-    @Test
-    void prioritizesRoutesMatchingUserPreference() {
-        var route = generator.generate(MockFlightData.GCLP, 120, 226.0, "mountain").getFirst();
-
-        assertTrue(route.tags().contains("mountain"));
-    }
-
-    @Test
-    void coastPreferencePrioritizesCoastalWaypointsBeforeAlternatives() {
-        var routes = generator.generate(MockFlightData.GCLP, 480, 226.0, "coast");
-
-        assertTrue(routes.subList(0, Math.min(20, routes.size())).stream()
-                .allMatch(route -> route.tags().contains("coast")));
-    }
-
-    @Test
-    void reservesMostGeneratedCandidatesForCoastPreferenceButKeepsAlternatives() {
-        var routes = generator.generate(MockFlightData.GCLP, 480, 226.0, "coast");
-        long coastRoutes = routes.stream()
-                .filter(route -> route.tags().contains("coast"))
-                .count();
-
-        assertTrue(coastRoutes > routes.size() / 2);
-        assertTrue(coastRoutes < routes.size());
-    }
-
-    @Test
-    void coastPreferenceKeepsCoastalRoutesLocalByDefault() {
-        var routes = generator.generate(MockFlightData.GCLP, 180, 226.0, "coast");
-
-        assertTrue(routes.stream()
-                .filter(route -> route.tags().contains("coast"))
-                .flatMap(route -> route.waypoints().stream())
-                .noneMatch(waypoint -> waypoint.name().equals("Isla de Lobos")
-                        || waypoint.name().equals("Costa oeste de Fuerteventura")
-                        || waypoint.name().equals("Costa sur de Lanzarote")
-                        || waypoint.name().equals("Punta de Papagayo")));
-    }
-
-    @Test
-    void reservesMostGeneratedCandidatesForMountainPreferenceButKeepsAlternatives() {
-        var routes = generator.generate(MockFlightData.GCLP, 480, 226.0, "mountain");
-        long mountainRoutes = routes.stream()
-                .filter(route -> route.tags().contains("mountain"))
-                .count();
-
-        assertTrue(mountainRoutes > routes.size() / 2);
-        assertTrue(mountainRoutes < routes.size());
-    }
-
-    @Test
-    void shortAvailableTimeGeneratesShorterRoutesThanLongAvailableTime() {
-        var shortTimeRoutes = generator.generate(MockFlightData.GCLP, 20, 226.0, "coast");
-        var longTimeRoutes = generator.generate(MockFlightData.GCLP, 180, 226.0, "coast");
-        double longestShortRouteMinutes = longestEstimatedTimeMinutes(shortTimeRoutes);
-        double longestLongRouteMinutes = longestEstimatedTimeMinutes(longTimeRoutes);
-
-        assertTrue(longestShortRouteMinutes < longestLongRouteMinutes);
-    }
-
-    @Test
-    void longerAvailableTimeAllowsRoutesThatDoNotFitShortAvailableTime() {
-        var shortTimeRoutes = generator.generate(MockFlightData.GCLP, 20, 226.0, "coast");
-        var longTimeRoutes = generator.generate(MockFlightData.GCLP, 180, 226.0, "coast");
-        double longestShortRouteMinutes = longestEstimatedTimeMinutes(shortTimeRoutes);
-
-        assertTrue(longTimeRoutes.stream()
-                .mapToDouble(route -> estimatedTimeMinutes(route, 226.0))
-                .anyMatch(estimatedTimeMinutes -> estimatedTimeMinutes > longestShortRouteMinutes));
-    }
-
-    private double longestEstimatedTimeMinutes(List<FlightRoute> routes) {
-        return routes.stream()
-                .mapToDouble(route -> estimatedTimeMinutes(route, 226.0))
-                .max()
-                .orElseThrow();
-    }
-
-    private double estimatedTimeMinutes(FlightRoute route, double cruiseSpeedKmh) {
-        double distanceKm = routeCalculationService.totalDistanceKm(route);
-        double estimatedHours = routeCalculationService.estimatedTimeHours(distanceKm, cruiseSpeedKmh);
-
-        return routeCalculationService.estimatedTimeMinutes(estimatedHours);
-    }
-
-    private String durationBand(FlightRoute route, double availableTimeMinutes) {
-        double ratio = estimatedTimeMinutes(route, 226.0) / availableTimeMinutes;
-
-        if (ratio >= 0.3 && ratio < 0.5) {
-            return "short";
+        for (FlightRoute route : routes) {
+            List<Waypoint> points = route.waypoints();
+            if (points.size() < 2) {
+                continue;
+            }
+            for (int i = 0; i < points.size() - 1; i++) {
+                Waypoint previous = i == 0 ? airport(route) : points.get(i - 1);
+                double incoming = bearing(previous, points.get(i));
+                double outgoing = bearing(points.get(i), points.get(i + 1));
+                assertTrue(RouteGeometry.turnAngleDegrees(incoming, outgoing) <= RouteCandidateGenerator.MAX_TURN_ANGLE_DEGREES + 0.01,
+                        route.id());
+            }
         }
+    }
 
-        if (ratio >= 0.5 && ratio < 0.75) {
-            return "medium";
+    @Test
+    void routesDoNotCrossThemselves() {
+        List<FlightRoute> routes = generator.generate(MockFlightData.GCLP, 150, SPEED, "panoramic");
+
+        for (FlightRoute route : routes) {
+            List<RouteGeometry.Point> points = new java.util.ArrayList<>();
+            Waypoint airport = airport(route);
+            points.add(RouteGeometry.project(airport.latitude(), airport.longitude(), airport.latitude()));
+            route.waypoints().forEach(waypoint ->
+                    points.add(RouteGeometry.project(waypoint.latitude(), waypoint.longitude(), airport.latitude())));
+            points.add(points.getFirst());
+            for (int i = 0; i < points.size() - 1; i++) {
+                for (int j = i + 2; j < points.size() - 1; j++) {
+                    if (i == 0 && j == points.size() - 2) {
+                        continue; // primer y ultimo tramo comparten el aeropuerto
+                    }
+                    assertFalse(RouteGeometry.segmentsCross(points.get(i), points.get(i + 1), points.get(j), points.get(j + 1)),
+                            route.id());
+                }
+            }
         }
+    }
 
-        if (ratio >= 0.75 && ratio <= 1.0) {
-            return "long";
+    @Test
+    void longIntermediateLegsDoNotFlyBackOverTheDepartureAirport() {
+        List<FlightRoute> routes = generator.generate(MockFlightData.GCLP, 166, SPEED, "coast");
+        Waypoint airport = airport(routes.getFirst());
+        RouteGeometry.Point home = RouteGeometry.project(airport.latitude(), airport.longitude(), airport.latitude());
+
+        for (FlightRoute route : routes) {
+            List<Waypoint> points = route.waypoints();
+            for (int i = 0; i < points.size() - 1; i++) {
+                RouteGeometry.Point from = RouteGeometry.project(points.get(i).latitude(), points.get(i).longitude(), airport.latitude());
+                RouteGeometry.Point to = RouteGeometry.project(points.get(i + 1).latitude(), points.get(i + 1).longitude(), airport.latitude());
+                if (Math.hypot(to.x() - from.x(), to.y() - from.y()) > 60.0) {
+                    assertTrue(RouteGeometry.distanceToSegmentKm(home, from, to) >= 20.0, route.id());
+                }
+            }
         }
+    }
 
-        if (ratio > 1.0 && ratio <= 1.25) {
-            return "extended";
-        }
+    @Test
+    void interIslandRoutesAreNamedAsSuch() {
+        List<FlightRoute> routes = generator.generate(MockFlightData.GCLP, 166, SPEED, "coast");
 
-        return "outside";
+        assertTrue(routes.stream().filter(InterIslandPolicy::isInterIslandRoute)
+                .allMatch(route -> route.name().startsWith("Ruta entre islas")));
+    }
+
+    // ------------------------------------------------------------------ rendimiento y debug
+
+    @Test
+    void generationIsFast() {
+        generator.generate(MockFlightData.GCLP, 120, SPEED, "coast"); // calentamiento JIT
+        long start = System.nanoTime();
+        generator.generate(MockFlightData.GCLP, 166, SPEED, "panoramic");
+        long elapsedMs = (System.nanoTime() - start) / 1_000_000;
+
+        assertTrue(elapsedMs < 1500, "generation took " + elapsedMs + " ms");
+    }
+
+    @Test
+    void debugResultExposesSearchStatistics() {
+        RouteGenerationResult result = generator.generateWithDebug(MockFlightData.GCLP, 120, SPEED, "coast");
+
+        assertTrue(result.compatibleWaypointCount() > 0);
+        assertTrue(result.generatedCandidateRoutes() >= result.routes().size() / 2);
+        assertTrue(result.routes().size() <= RouteCandidateGenerator.MAX_SELECTED_CANDIDATES * 2);
+        assertFalse(result.discardedRoutes().isEmpty());
+    }
+
+    @Test
+    void generationIsDeterministic() {
+        List<String> first = ids(generator.generate(MockFlightData.GCLP, 120, SPEED, "coast"));
+        List<String> second = ids(generator.generate(MockFlightData.GCLP, 120, SPEED, "coast"));
+
+        assertEquals(first, second);
+    }
+
+    // ------------------------------------------------------------------ utilidades
+
+    private List<FlightRoute> forwardOnly(List<FlightRoute> routes) {
+        return routes.stream().filter(route -> !route.id().endsWith("-reverse")).toList();
+    }
+
+    private List<String> ids(List<FlightRoute> routes) {
+        return routes.stream().map(FlightRoute::id).toList();
+    }
+
+    private double longest(List<FlightRoute> routes) {
+        return routes.stream().mapToDouble(this::estimatedMinutes).max().orElse(0.0);
+    }
+
+    private double estimatedMinutes(FlightRoute route) {
+        return routeCalculationService.totalDistanceKm(route) / SPEED * 60.0;
+    }
+
+    private Waypoint airport(FlightRoute route) {
+        return new Waypoint(route.departureAirport().code(), route.departureAirport().latitude(), route.departureAirport().longitude());
+    }
+
+    private double bearing(Waypoint from, Waypoint to) {
+        return RouteGeometry.bearingDegrees(from.latitude(), from.longitude(), to.latitude(), to.longitude());
     }
 }

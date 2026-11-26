@@ -9,6 +9,7 @@ import org.springframework.stereotype.Service;
 
 import flightdiscovery.paull.api.recommendation.SightseeingManeuverResponse;
 import flightdiscovery.paull.domain.model.FlightRoute;
+import flightdiscovery.paull.domain.model.InterIslandPolicy;
 import flightdiscovery.paull.domain.model.Waypoint;
 
 @Service
@@ -31,8 +32,29 @@ public class SightseeingService {
     }
 
     public double sightseeingTimeMinutes(FlightRoute route, double baseFlightTimeMinutes, double usefulFlightTimeMinutes) {
-        if (isInterIslandRoute(route)
-                || normalizedScenicScore(route) < LOCAL_ROUTE_SIGHTSEEING_MIN_SCENIC_SCORE
+        return sightseeingTimeMinutes(
+                InterIslandPolicy.isInterIslandRoute(route),
+                normalizedScenicScore(route),
+                route.waypoints().size(),
+                baseFlightTimeMinutes,
+                usefulFlightTimeMinutes
+        );
+    }
+
+    /**
+     * Version sin objeto FlightRoute, usada por el generador para valorar miles de candidatas.
+     *
+     * @param scenicScore interes visual medio de la ruta en escala 0-100
+     */
+    public double sightseeingTimeMinutes(
+            boolean interIsland,
+            double scenicScore,
+            int waypointCount,
+            double baseFlightTimeMinutes,
+            double usefulFlightTimeMinutes
+    ) {
+        if (interIsland
+                || scenicScore < LOCAL_ROUTE_SIGHTSEEING_MIN_SCENIC_SCORE
                 || usefulFlightTimeMinutes <= 0.0
                 || baseFlightTimeMinutes <= 0.0) {
             return 0.0;
@@ -44,7 +66,7 @@ public class SightseeingService {
             return 0.0;
         }
 
-        double waypointLimitMinutes = route.waypoints().size() * MAX_SIGHTSEEING_MINUTES_PER_WAYPOINT;
+        double waypointLimitMinutes = waypointCount * MAX_SIGHTSEEING_MINUTES_PER_WAYPOINT;
         double routeRatioLimitMinutes = baseFlightTimeMinutes * MAX_SIGHTSEEING_ROUTE_RATIO;
 
         return Math.min(missingMinutes, Math.min(MAX_TOTAL_SIGHTSEEING_MINUTES, Math.min(waypointLimitMinutes, routeRatioLimitMinutes)));
@@ -187,11 +209,6 @@ public class SightseeingService {
         }
 
         return Math.min(100.0, route.scenicScore());
-    }
-
-    private boolean isInterIslandRoute(FlightRoute route) {
-        return route.tags().stream()
-                .anyMatch(tag -> tag.equalsIgnoreCase("inter-island") || tag.equalsIgnoreCase("islands"));
     }
 
     private double round(double value) {

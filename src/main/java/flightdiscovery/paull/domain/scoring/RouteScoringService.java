@@ -5,6 +5,7 @@ import org.springframework.stereotype.Service;
 
 import flightdiscovery.paull.config.RecommendationEngineProperties;
 import flightdiscovery.paull.domain.model.FlightRoute;
+import flightdiscovery.paull.domain.model.InterIslandPolicy;
 import flightdiscovery.paull.domain.model.RouteScore;
 
 @Service
@@ -44,6 +45,24 @@ public class RouteScoringService {
             double weatherScore,
             double visualOrientationScore
     ) {
+        return score(route, estimatedTimeMinutes, availableTimeMinutes, estimatedCost, preference, weatherScore,
+                visualOrientationScore, InterIslandPolicy.isInterIslandPreference(preference));
+    }
+
+    /**
+     * @param interIslandAllowed las rutas entre islas no se penalizan (el usuario las pidio o las
+     *                           rutas locales no aprovechan el tiempo util)
+     */
+    public RouteScore score(
+            FlightRoute route,
+            double estimatedTimeMinutes,
+            double availableTimeMinutes,
+            double estimatedCost,
+            String preference,
+            double weatherScore,
+            double visualOrientationScore,
+            boolean interIslandAllowed
+    ) {
         double normalizedWeatherScore = clampScore(weatherScore);
         double normalizedVisualOrientationScore = clampScore(visualOrientationScore);
         double timeFitScore = timeFitScore(estimatedTimeMinutes, availableTimeMinutes, preference);
@@ -57,7 +76,7 @@ public class RouteScoringService {
                 + normalizedVisualOrientationScore * weights.visualOrientation()
                 + preferenceScore * weights.preference()
                 + costScore * weights.cost());
-        if (isInterIslandRoute(route) && !isInterIslandPreference(preference)) {
+        if (InterIslandPolicy.isInterIslandRoute(route) && !interIslandAllowed) {
             totalScore = clampScore(totalScore - properties.interIslandPenalty());
         }
 
@@ -161,23 +180,5 @@ public class RouteScoringService {
 
     private boolean isShortPreference(String preference) {
         return preference != null && preference.trim().equalsIgnoreCase("short");
-    }
-
-    private boolean isInterIslandRoute(FlightRoute route) {
-        return route.tags().stream()
-                .anyMatch(tag -> tag.equalsIgnoreCase("inter-island") || tag.equalsIgnoreCase("islands"));
-    }
-
-    private boolean isInterIslandPreference(String preference) {
-        if (preference == null || preference.isBlank()) {
-            return false;
-        }
-
-        String normalizedPreference = preference.trim().toLowerCase();
-
-        return normalizedPreference.equals("inter-island")
-                || normalizedPreference.equals("islands")
-                || normalizedPreference.equals("cross-country")
-                || normalizedPreference.equals("adventure");
     }
 }

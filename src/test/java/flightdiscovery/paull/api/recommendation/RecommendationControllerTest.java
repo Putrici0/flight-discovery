@@ -223,7 +223,8 @@ class RecommendationControllerTest {
                   "fuelBurnLitersPerHour": 34,
                   "fuelPricePerLiter": 2.3,
                   "preference": "coast",
-                  "safetyMarginPercent": 15
+                  "safetyMarginPercent": 15,
+                  "plannedDepartureDateTime": "2026-08-25T10:00"
                 }
                 """;
 

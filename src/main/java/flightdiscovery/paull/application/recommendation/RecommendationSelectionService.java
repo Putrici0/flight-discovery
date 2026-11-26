@@ -3,33 +3,49 @@ package flightdiscovery.paull.application.recommendation;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
-import java.util.Set;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
-import flightdiscovery.paull.api.recommendation.RouteDurationCategory;
 import flightdiscovery.paull.config.RecommendationEngineProperties;
 import flightdiscovery.paull.domain.model.FlightRoute;
+import flightdiscovery.paull.domain.model.InterIslandPolicy;
 
+/**
+ * Seleccion final de recomendaciones: buenas y distintas entre si.
+ *
+ * <p>Se usa MMR (Maximal Marginal Relevance). En cada paso se elige la ruta que maximiza
+ * {@code lambda * relevancia - (1 - lambda) * similitud con las ya elegidas}, con dos reglas
+ * fijas:</p>
+ * <ul>
+ *   <li>nunca se eligen dos rutas casi iguales (similitud &gt;= {@link RouteSimilarityService#SIMILARITY_THRESHOLD}),
+ *       lo que tambien evita devolver una ruta y su sentido inverso;</li>
+ *   <li>un mismo waypoint no aparece en mas de {@value #MAX_ROUTES_PER_WAYPOINT} recomendaciones
+ *       mientras haya alternativas, ni en mas de {@value #HARD_MAX_ROUTES_PER_WAYPOINT} salvo que la
+ *       alternativa sea una ruta que no aprovecha el tiempo (y nunca en mas de
+ *       {@value #LAST_RESORT_MAX_ROUTES_PER_WAYPOINT}).</li>
+ * </ul>
+ * <p>La relevancia es la puntuacion total ajustada por la categoria de duracion, para que las
+ * rutas que aprovechan bien el tiempo disponible pasen por delante de las demasiado cortas.</p>
+ */
 @Service
 public class RecommendationSelectionService {
 
-    private static final double HIGH_SHORT_ROUTE_SCORE = 85.0;
-    private static final int MAX_RECOMMENDED_ROUTES_PER_WAYPOINT = 2;
+    static final int MAX_ROUTES_PER_WAYPOINT = 2;
+    /** Limite cuando faltan alternativas; solo se supera para evitar rutas que no aprovechan el tiempo. */
+    static final int HARD_MAX_ROUTES_PER_WAYPOINT = 3;
+    /** Solo para rutas que aprovechan el tiempo, antes de recurrir a rutas demasiado cortas. */
+    static final int LAST_RESORT_MAX_ROUTES_PER_WAYPOINT = 4;
+    private static final double MMR_LAMBDA = 0.7;
 
     private final RouteSimilarityService routeSimilarityService;
-
     private final RecommendationEngineProperties properties;
 
     @Autowired
-    public RecommendationSelectionService(
-            RouteSimilarityService routeSimilarityService,
-            RecommendationEngineProperties properties
-    ) {
+    public RecommendationSelectionService(RouteSimilarityService routeSimilarityService, RecommendationEngineProperties properties) {
         this.routeSimilarityService = routeSimilarityService;
         this.properties = properties;
     }
@@ -43,297 +59,153 @@ public class RecommendationSelectionService {
     }
 
     public RecommendationSelectionResult selectDiverseRecommendations(List<ScoredRoute> scoredRoutes, String preference) {
-        List<ScoredRoute> sortedRoutes = sortedBySelection(scoredRoutes, preference);
-        List<ScoredRoute> primaryRoutes = isInterIslandPreference(preference)
-                ? sortedRoutes
-                : sortedRoutes.stream()
-                .filter(scoredRoute -> !isInterIslandRoute(scoredRoute.route()))
-                .toList();
-        List<ScoredRoute> selectedRoutes = new ArrayList<>();
-        Set<String> waypointSignatures = new HashSet<>();
-        Map<String, Integer> waypointUsageCounts = new HashMap<>();
-        List<ScoredRoute> similarRoutes = new ArrayList<>();
-        boolean shortPreference = isShortPreference(preference);
-
-        List<ScoredRoute> goodFitRoutes = primaryRoutes.stream()
-                .filter(scoredRoute -> routeDurationCategory(scoredRoute) == RouteDurationCategory.GOOD_FIT)
-                .toList();
-        addDiverseRoutes(goodFitRoutes, selectedRoutes, similarRoutes, waypointSignatures, waypointUsageCounts, false, false, true, Math.min(2, goodFitRoutes.size()));
-
-        List<ScoredRoute> preferredDurationRoutes = primaryRoutes.stream()
-                .filter(scoredRoute -> routeDurationCategory(scoredRoute) == RouteDurationCategory.GOOD_FIT
-                        || routeDurationCategory(scoredRoute) == RouteDurationCategory.LONG
-                        || routeDurationCategory(scoredRoute) == RouteDurationCategory.SLIGHTLY_OVER_TIME
-                        || (routeDurationCategory(scoredRoute) == RouteDurationCategory.SHORT && isHighScoringShortRoute(scoredRoute))
-                        || (shortPreference && routeDurationCategory(scoredRoute) == RouteDurationCategory.TOO_SHORT))
-                .toList();
-        addDiverseRoutes(preferredDurationRoutes, selectedRoutes, similarRoutes, waypointSignatures, waypointUsageCounts, true, true, true, properties.maxRecommendations());
-        addDiverseRoutes(preferredDurationRoutes, selectedRoutes, similarRoutes, waypointSignatures, waypointUsageCounts, true, false, true, properties.maxRecommendations());
-        addDiverseRoutes(preferredDurationRoutes, selectedRoutes, similarRoutes, waypointSignatures, waypointUsageCounts, false, false, true, properties.maxRecommendations());
-        addDiverseRoutes(preferredDurationRoutes, selectedRoutes, similarRoutes, waypointSignatures, waypointUsageCounts, false, false, false, properties.maxRecommendations());
-
-        List<ScoredRoute> shortRoutes = primaryRoutes.stream()
-                .filter(scoredRoute -> routeDurationCategory(scoredRoute) == RouteDurationCategory.SHORT)
-                .toList();
-        addDiverseRoutes(shortRoutes, selectedRoutes, similarRoutes, waypointSignatures, waypointUsageCounts, false, false, true, properties.maxRecommendations());
-        addDiverseRoutes(shortRoutes, selectedRoutes, similarRoutes, waypointSignatures, waypointUsageCounts, false, false, false, properties.maxRecommendations());
-
-        boolean hasNonTooShortAlternative = primaryRoutes.stream()
-                .anyMatch(scoredRoute -> routeDurationCategory(scoredRoute) != RouteDurationCategory.TOO_SHORT
-                        && selectedRoutes.stream().noneMatch(selectedRoute -> selectedRoute.route().id().equals(scoredRoute.route().id())));
-        if (shortPreference || !hasNonTooShortAlternative) {
-            List<ScoredRoute> tooShortRoutes = primaryRoutes.stream()
-                    .filter(scoredRoute -> routeDurationCategory(scoredRoute) == RouteDurationCategory.TOO_SHORT)
-                    .toList();
-            addDiverseRoutes(tooShortRoutes, selectedRoutes, similarRoutes, waypointSignatures, waypointUsageCounts, false, false, true, properties.maxRecommendations());
-            addDiverseRoutes(tooShortRoutes, selectedRoutes, similarRoutes, waypointSignatures, waypointUsageCounts, false, false, false, properties.maxRecommendations());
-        }
-
-        if (!isInterIslandPreference(preference) && selectedRoutes.size() < properties.maxRecommendations()) {
-            List<ScoredRoute> interIslandRoutes = sortedRoutes.stream()
-                    .filter(scoredRoute -> isInterIslandRoute(scoredRoute.route()))
-                    .toList();
-            addDiverseRoutes(interIslandRoutes, selectedRoutes, similarRoutes, waypointSignatures, waypointUsageCounts, false, false, true, properties.maxRecommendations());
-            addDiverseRoutes(interIslandRoutes, selectedRoutes, similarRoutes, waypointSignatures, waypointUsageCounts, false, false, false, properties.maxRecommendations());
-        }
-
-        List<ScoredRoute> rebalancedRoutes = rebalanceWaypointDiversity(selectedRoutes, sortedRoutes, similarRoutes);
-        List<ScoredRoute> finalRoutes = rebalancedRoutes.stream()
-                .sorted(selectionComparator(preference))
-                .toList();
-
-        return new RecommendationSelectionResult(finalRoutes, similarRoutes);
+        return selectDiverseRecommendations(scoredRoutes, preference, InterIslandPolicy.isInterIslandPreference(preference));
     }
 
-    private List<ScoredRoute> rebalanceWaypointDiversity(
-            List<ScoredRoute> selectedRoutes,
-            List<ScoredRoute> sortedRoutes,
-            List<ScoredRoute> similarRoutes
+    /**
+     * @param interIslandAllowed se pueden elegir rutas entre islas. Si no, solo se usan cuando no
+     *                           queda ninguna ruta local.
+     */
+    public RecommendationSelectionResult selectDiverseRecommendations(
+            List<ScoredRoute> scoredRoutes,
+            String preference,
+            boolean interIslandAllowed
     ) {
-        if (selectedRoutes.size() < properties.maxRecommendations()) {
-            return selectedRoutes;
-        }
-
-        List<ScoredRoute> rebalancedRoutes = new ArrayList<>();
-        Set<String> waypointSignatures = new HashSet<>();
-        Map<String, Integer> waypointUsageCounts = new HashMap<>();
-        for (ScoredRoute candidate : sortedRoutes) {
-            if (rebalancedRoutes.size() >= properties.maxRecommendations()) {
-                return rebalancedRoutes;
-            }
-
-            String waypointSignature = waypointSignature(candidate.route());
-            if (waypointSignatures.contains(waypointSignature)
-                    || usesOverrepresentedWaypoint(candidate.route(), waypointUsageCounts)) {
-                continue;
-            }
-
-            if (isTooSimilarToSelected(candidate, rebalancedRoutes)) {
-                recordSimilarRoute(candidate, similarRoutes);
-                continue;
-            }
-
-            rebalancedRoutes.add(candidate);
-            waypointSignatures.add(waypointSignature);
-            recordWaypointUsage(candidate.route(), waypointUsageCounts);
-        }
-
-        for (ScoredRoute candidate : selectedRoutes) {
-            if (rebalancedRoutes.size() >= properties.maxRecommendations()) {
-                return rebalancedRoutes;
-            }
-
-            String waypointSignature = waypointSignature(candidate.route());
-            if (waypointSignatures.contains(waypointSignature)) {
-                continue;
-            }
-
-            if (isTooSimilarToSelected(candidate, rebalancedRoutes)) {
-                recordSimilarRoute(candidate, similarRoutes);
-                continue;
-            }
-
-            rebalancedRoutes.add(candidate);
-            waypointSignatures.add(waypointSignature);
-        }
-
-        return rebalancedRoutes;
-    }
-
-    private List<ScoredRoute> sortedBySelection(List<ScoredRoute> scoredRoutes, String preference) {
-        return scoredRoutes.stream()
-                .sorted(selectionComparator(preference))
+        List<ScoredRoute> eligible = scoredRoutes.stream()
+                .filter(route -> interIslandAllowed || !InterIslandPolicy.isInterIslandRoute(route.route()))
                 .toList();
+        if (eligible.isEmpty()) {
+            eligible = scoredRoutes;
+        }
+
+        boolean shortPreference = isShortPreference(preference);
+        Comparator<ScoredRoute> byRelevance = Comparator
+                .comparingDouble((ScoredRoute route) -> relevance(route, preference)).reversed()
+                .thenComparing(route -> route.route().id());
+        // Primero las rutas que aprovechan bien el tiempo; las cortas solo completan huecos.
+        List<List<ScoredRoute>> tiers = List.of(
+                eligible.stream().filter(route -> tierOf(route, shortPreference) == 0).sorted(byRelevance).toList(),
+                eligible.stream().filter(route -> tierOf(route, shortPreference) == 1).sorted(byRelevance).toList(),
+                eligible.stream().filter(route -> tierOf(route, shortPreference) == 2).sorted(byRelevance).toList()
+        );
+
+        List<ScoredRoute> selected = new ArrayList<>();
+        List<ScoredRoute> similarRoutes = new ArrayList<>();
+        for (int tierIndex = 0; tierIndex < tiers.size(); tierIndex++) {
+            List<ScoredRoute> tier = tiers.get(tierIndex);
+            fill(tier, selected, preference, MAX_ROUTES_PER_WAYPOINT, similarRoutes);
+            // Si el limite de waypoints repetidos deja huecos, se completan con el mismo grupo
+            // permitiendo un uso mas por waypoint (nunca rutas casi iguales) antes de pasar a rutas mas cortas.
+            fill(tier, selected, preference, HARD_MAX_ROUTES_PER_WAYPOINT, similarRoutes);
+            if (tierIndex == 0) {
+                // Una ruta que aprovecha el tiempo y comparte algun punto es mejor que una demasiado corta
+                // (pasa por ejemplo con rutas entre islas, que tienen pocos puntos posibles en la otra isla).
+                fill(tier, selected, preference, LAST_RESORT_MAX_ROUTES_PER_WAYPOINT, similarRoutes);
+            }
+        }
+
+        List<ScoredRoute> ordered = selected.stream().sorted(byRelevance).toList();
+        List<ScoredRoute> reportedSimilar = similarRoutes.stream()
+                .filter(route -> ordered.stream().noneMatch(chosen -> chosen.route().id().equals(route.route().id())))
+                .distinct()
+                .toList();
+        return new RecommendationSelectionResult(ordered, reportedSimilar);
     }
 
-    private Comparator<ScoredRoute> selectionComparator(String preference) {
-        return Comparator
-                .comparingInt((ScoredRoute scoredRoute) -> routeExperiencePriority(scoredRoute.route(), preference))
-                .thenComparingInt(scoredRoute -> durationSelectionPriority(scoredRoute, preference))
-                .thenComparing(Comparator.comparing(
-                        (ScoredRoute scoredRoute) -> routeMatchesPreference(scoredRoute.route(), preference)
-                ).reversed())
-                .thenComparing(Comparator.comparingDouble(
-                        (ScoredRoute scoredRoute) -> scoredRoute.recommendation().sunExposureScore()
-                ).reversed())
-                .thenComparing(Comparator.comparingDouble(
-                        (ScoredRoute scoredRoute) -> scoredRoute.recommendation().weatherScore()
-                ).reversed())
-                .thenComparing(Comparator.comparingDouble(
-                        (ScoredRoute scoredRoute) -> scoredRoute.recommendation().totalScore()
-                ).reversed());
-    }
-
-    private int durationSelectionPriority(ScoredRoute scoredRoute, String preference) {
-        return switch (routeDurationCategory(scoredRoute)) {
-            case GOOD_FIT -> 0;
-            case LONG -> 1;
-            case SLIGHTLY_OVER_TIME -> 2;
-            case SHORT -> isHighScoringShortRoute(scoredRoute) ? 2 : 3;
-            case TOO_SHORT -> isShortPreference(preference) ? 1 : 4;
-            case TOO_LONG -> 5;
+    /** 0 = aprovecha bien el tiempo, 1 = corta, 2 = demasiado corta o fuera de rango. */
+    private int tierOf(ScoredRoute route, boolean shortPreference) {
+        return switch (route.recommendation().routeDurationCategory()) {
+            case GOOD_FIT, LONG, SLIGHTLY_OVER_TIME -> 0;
+            case SHORT -> shortPreference ? 0 : 1;
+            case TOO_SHORT -> shortPreference ? 0 : 2;
+            case TOO_LONG -> 2;
         };
     }
 
-    private int routeExperiencePriority(FlightRoute route, String preference) {
-        if (!isInterIslandRoute(route) || isInterIslandPreference(preference)) {
-            return 0;
-        }
-
-        return 1;
-    }
-
-    private RouteDurationCategory routeDurationCategory(ScoredRoute scoredRoute) {
-        return scoredRoute.recommendation().routeDurationCategory();
-    }
-
-    private boolean isHighScoringShortRoute(ScoredRoute scoredRoute) {
-        return scoredRoute.recommendation().totalScore() >= HIGH_SHORT_ROUTE_SCORE;
-    }
-
-    private void addDiverseRoutes(
-            List<ScoredRoute> sortedRoutes,
-            List<ScoredRoute> selectedRoutes,
-            List<ScoredRoute> similarRoutes,
-            Set<String> waypointSignatures,
-            Map<String, Integer> waypointUsageCounts,
-            boolean requireNewRouteType,
-            boolean requireNewPrimaryTag,
-            boolean limitRepeatedWaypoints,
-            int targetSize
+    /** Anade rutas del grupo con MMR hasta completar el numero maximo de recomendaciones. */
+    private void fill(
+            List<ScoredRoute> pool,
+            List<ScoredRoute> selected,
+            String preference,
+            int maxRoutesPerWaypoint,
+            List<ScoredRoute> similarRoutes
     ) {
-        for (ScoredRoute candidate : sortedRoutes) {
-            if (selectedRoutes.size() >= targetSize || selectedRoutes.size() >= properties.maxRecommendations()) {
+        int target = properties.maxRecommendations();
+        boolean[] used = new boolean[pool.size()];
+        double[] maxSimilarity = new double[pool.size()];
+        Map<String, Integer> waypointUsage = new HashMap<>();
+        for (int i = 0; i < pool.size(); i++) {
+            ScoredRoute candidate = pool.get(i);
+            used[i] = selected.stream().anyMatch(chosen -> chosen.route().id().equals(candidate.route().id()));
+            for (ScoredRoute chosen : selected) {
+                maxSimilarity[i] = Math.max(maxSimilarity[i], routeSimilarityService.similarity(chosen.route(), candidate.route()));
+            }
+        }
+        selected.forEach(chosen -> recordWaypoints(chosen.route(), waypointUsage));
+
+        while (selected.size() < target) {
+            int bestIndex = -1;
+            double bestValue = Double.NEGATIVE_INFINITY;
+            for (int i = 0; i < pool.size(); i++) {
+                if (used[i] || usesOverrepresentedWaypoint(pool.get(i).route(), waypointUsage, maxRoutesPerWaypoint)) {
+                    continue;
+                }
+                double value = MMR_LAMBDA * relevance(pool.get(i), preference) - (1.0 - MMR_LAMBDA) * maxSimilarity[i];
+                if (value > bestValue) {
+                    bestValue = value;
+                    bestIndex = i;
+                }
+            }
+            if (bestIndex < 0) {
                 return;
             }
 
-            String waypointSignature = waypointSignature(candidate.route());
-            if (waypointSignatures.contains(waypointSignature)
-                    || selectedRoutes.stream().anyMatch(selectedRoute -> selectedRoute.route().id().equals(candidate.route().id()))) {
+            used[bestIndex] = true;
+            ScoredRoute candidate = pool.get(bestIndex);
+            if (maxSimilarity[bestIndex] >= RouteSimilarityService.SIMILARITY_THRESHOLD) {
+                similarRoutes.add(candidate);
                 continue;
             }
 
-            if (isTooSimilarToSelected(candidate, selectedRoutes)) {
-                recordSimilarRoute(candidate, similarRoutes);
-                continue;
+            selected.add(candidate);
+            recordWaypoints(candidate.route(), waypointUsage);
+            for (int i = 0; i < pool.size(); i++) {
+                if (!used[i]) {
+                    maxSimilarity[i] = Math.max(maxSimilarity[i],
+                            routeSimilarityService.similarity(candidate.route(), pool.get(i).route()));
+                }
             }
-
-            if (usesOverrepresentedWaypoint(candidate.route(), waypointUsageCounts)
-                    && (limitRepeatedWaypoints || hasDiverseAlternative(sortedRoutes, selectedRoutes, waypointSignatures, waypointUsageCounts))) {
-                continue;
-            }
-
-            if (requireNewRouteType && selectedRoutes.stream()
-                    .anyMatch(selectedRoute -> selectedRoute.route().routeType() == candidate.route().routeType())) {
-                continue;
-            }
-
-            if (requireNewPrimaryTag && selectedRoutes.stream()
-                    .anyMatch(selectedRoute -> primaryTag(selectedRoute.route()).equals(primaryTag(candidate.route())))) {
-                continue;
-            }
-
-            selectedRoutes.add(candidate);
-            waypointSignatures.add(waypointSignature);
-            recordWaypointUsage(candidate.route(), waypointUsageCounts);
         }
     }
 
-    private boolean hasDiverseAlternative(
-            List<ScoredRoute> sortedRoutes,
-            List<ScoredRoute> selectedRoutes,
-            Set<String> waypointSignatures,
-            Map<String, Integer> waypointUsageCounts
-    ) {
-        return sortedRoutes.stream()
-                .anyMatch(candidate -> !usesOverrepresentedWaypoint(candidate.route(), waypointUsageCounts)
-                        && !waypointSignatures.contains(waypointSignature(candidate.route()))
-                        && selectedRoutes.stream().noneMatch(selectedRoute -> selectedRoute.route().id().equals(candidate.route().id())));
-    }
-
-    private boolean usesOverrepresentedWaypoint(FlightRoute route, Map<String, Integer> waypointUsageCounts) {
-        return route.waypoints().stream()
-                .map(waypoint -> waypoint.name().toLowerCase())
-                .anyMatch(waypoint -> waypointUsageCounts.getOrDefault(waypoint, 0) >= MAX_RECOMMENDED_ROUTES_PER_WAYPOINT);
-    }
-
-    private void recordWaypointUsage(FlightRoute route, Map<String, Integer> waypointUsageCounts) {
-        route.waypoints().stream()
-                .map(waypoint -> waypoint.name().toLowerCase())
-                .forEach(waypoint -> waypointUsageCounts.merge(waypoint, 1, Integer::sum));
-    }
-
-    private String waypointSignature(FlightRoute route) {
-        return route.waypoints().stream()
-                .map(waypoint -> waypoint.name().toLowerCase())
-                .sorted()
-                .reduce((first, second) -> first + "|" + second)
-                .orElse(route.id());
-    }
-
-    private String primaryTag(FlightRoute route) {
-        return route.tags().isEmpty() ? "" : route.tags().getFirst();
-    }
-
-    private boolean isTooSimilarToSelected(ScoredRoute candidate, List<ScoredRoute> selectedRoutes) {
-        return selectedRoutes.stream()
-                .anyMatch(selectedRoute -> routeSimilarityService.areTooSimilar(candidate.route(), selectedRoute.route()));
-    }
-
-    private void recordSimilarRoute(ScoredRoute candidate, List<ScoredRoute> similarRoutes) {
-        if (similarRoutes.stream().noneMatch(route -> route.route().id().equals(candidate.route().id()))) {
-            similarRoutes.add(candidate);
-        }
-    }
-
-    private boolean routeMatchesPreference(FlightRoute route, String preference) {
-        if (preference == null || preference.isBlank()) {
-            return false;
-        }
-
-        return route.tags().stream()
-                .anyMatch(tag -> tag.equalsIgnoreCase(preference.trim()));
+    private void recordWaypoints(FlightRoute route, Map<String, Integer> waypointUsage) {
+        route.waypoints().forEach(waypoint -> waypointUsage.merge(waypointKey(waypoint.name()), 1, Integer::sum));
     }
 
     private boolean isShortPreference(String preference) {
         return preference != null && preference.trim().equalsIgnoreCase("short");
     }
 
-    private boolean isInterIslandRoute(FlightRoute route) {
-        return route.tags().stream()
-                .anyMatch(tag -> tag.equalsIgnoreCase("inter-island") || tag.equalsIgnoreCase("islands"));
+    /** Puntuacion total (0-1) ajustada por la categoria de duracion. */
+    private double relevance(ScoredRoute route, String preference) {
+        boolean shortPreference = isShortPreference(preference);
+        double adjustment = switch (route.recommendation().routeDurationCategory()) {
+            case GOOD_FIT -> 0.06;
+            case LONG -> 0.04;
+            case SLIGHTLY_OVER_TIME -> -0.04;
+            case SHORT -> shortPreference ? 0.04 : -0.06;
+            case TOO_SHORT -> shortPreference ? 0.02 : -0.15;
+            case TOO_LONG -> -0.5;
+        };
+        return route.recommendation().totalScore() / 100.0 + adjustment;
     }
 
-    private boolean isInterIslandPreference(String preference) {
-        if (preference == null || preference.isBlank()) {
-            return false;
-        }
+    private boolean usesOverrepresentedWaypoint(FlightRoute route, Map<String, Integer> waypointUsage, int maxRoutesPerWaypoint) {
+        return route.waypoints().stream()
+                .anyMatch(waypoint -> waypointUsage.getOrDefault(waypointKey(waypoint.name()), 0) >= maxRoutesPerWaypoint);
+    }
 
-        String normalizedPreference = preference.trim().toLowerCase();
-
-        return normalizedPreference.equals("inter-island")
-                || normalizedPreference.equals("islands")
-                || normalizedPreference.equals("cross-country")
-                || normalizedPreference.equals("adventure");
+    private String waypointKey(String name) {
+        return name.trim().toLowerCase(Locale.ROOT);
     }
 }
