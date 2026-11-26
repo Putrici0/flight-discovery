@@ -368,7 +368,11 @@ public class RecommendationService {
                 routeWeatherSummary.provider(),
                 routeWeatherSummary.isMock()
         );
-        double sunAzimuthDegrees = sunExposureService.sunAzimuthDegrees(plannedDepartureDateTime);
+        double sunAzimuthDegrees = sunExposureService.sunAzimuthDegrees(
+                plannedDepartureDateTime,
+                departureAirport.latitude(),
+                departureAirport.longitude()
+        );
         List<SightseeingManeuverResponse> sightseeingManeuvers = sightseeingService.sightseeingManeuvers(route, sightseeingTimeMinutes, cruiseSpeedKmh, sunAzimuthDegrees);
         List<Waypoint> flightPath = sightseeingService.flightPath(route, airportWaypoint(departureAirport), sightseeingManeuvers);
         RouteOrientationAnalysis orientationAnalysis = sunExposureService.orientationAnalysis(

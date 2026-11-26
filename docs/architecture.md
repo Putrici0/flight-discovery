@@ -36,7 +36,7 @@ Capas principales:
 8. `RouteCandidateSelectionService` selecciona hasta 80 candidatas buscando variedad de bandas, tipos de ruta y baja similitud entre rutas. Cuando la preferencia no es interinsular, las rutas locales se ordenan por delante de travesias entre islas. El generador conserva tambien variantes inversas de rutas multi-waypoint para que el scoring pueda comparar orientacion solar y visual.
 9. Para cada ruta `RouteWeatherSummaryService` consulta hasta 3 puntos meteorologicos y crea `RouteWeatherSummary`.
 10. `RouteAviationWeatherService` consulta METAR y TAF del aeropuerto de salida y aeropuertos mock cercanos/relevantes. Sus errores se convierten en warnings y no bloquean el scoring ni la respuesta.
-10. `SunExposureService` calcula azimut solar, rumbo de cada tramo, angulo relativo, lado del sol, penalizacion frontal, lado visual recomendado y `orientationScore`.
+10. `SunExposureService` obtiene la posicion astronomica real del sol (azimut y altura) mediante `SolarPositionService` (commons-suncalc) en las coordenadas del aeropuerto de salida, y calcula rumbo de cada tramo, angulo relativo, lado del sol, penalizacion frontal, lado visual recomendado y `orientationScore`.
 10. `RouteScoringService` calcula `weatherScore`, `timeFitScore`, `preferenceScore`, `scenicScore`, `visualOrientationScore`, `costScore` y `totalScore`.
 10. `SightseeingService` calcula tiempo de observacion escenica local, maniobras y `flightPath`.
 10. `RecommendationSelectionService` aplica la seleccion final diversa, descarta rutas demasiado similares y devuelve hasta 5 recomendaciones.
@@ -145,7 +145,8 @@ La API externa no cambia, pero la logica interna se divide en responsabilidades 
 - `RouteCandidateSelectionService`: limita candidatas generadas por preferencia, banda de duracion y tipo de ruta.
 - `RouteSimilarityService`: similitud por waypoints compartidos, proximidad geografica y geometria aproximada.
 - `SightseeingService`: tiempo de observacion, orbitas escenicas y `flightPath`.
-- `SunExposureService`: azimut solar aproximado, orientacion por tramo, penalizacion frontal, lado visual recomendado y resumen textual.
+- `SolarPositionService` (`domain/sun`): azimut y altura del sol reales para fecha, hora local (zona Atlantic/Canary) y coordenadas.
+- `SunExposureService`: luz util segun altura solar real, orientacion por tramo, penalizacion frontal, lado visual recomendado y resumen textual.
 - `RouteWeatherSummaryService`: puntos meteorologicos por ruta, fallback y agregado multipunto.
 - `RouteAviationWeatherService`: METAR/TAF aeroportuario separado, cacheado por cliente y con fallback a warnings.
 

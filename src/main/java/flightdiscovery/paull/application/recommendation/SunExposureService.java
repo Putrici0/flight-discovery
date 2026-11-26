@@ -7,6 +7,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Collectors;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import flightdiscovery.paull.domain.model.FlightRoute;
@@ -15,33 +16,43 @@ import flightdiscovery.paull.domain.model.RouteOrientationAnalysis;
 import flightdiscovery.paull.domain.model.VisualWaypoint;
 import flightdiscovery.paull.domain.model.Waypoint;
 import flightdiscovery.paull.domain.repository.MockWaypointRepository;
+import flightdiscovery.paull.domain.sun.SolarPositionService;
+import flightdiscovery.paull.domain.sun.SolarPositionService.SolarPosition;
 
 @Service
 public class SunExposureService {
 
-    private static final double DAYLIGHT_START_MINUTES = 420.0;
-    private static final double DAYLIGHT_END_MINUTES = 1200.0;
     private static final double DEFAULT_VIEWING_QUALITY_SCORE = 72.0;
 
     private final MockWaypointRepository waypointRepository;
+    private final SolarPositionService solarPositionService;
 
     public SunExposureService() {
         this(new MockWaypointRepository());
     }
 
     public SunExposureService(MockWaypointRepository waypointRepository) {
-        this.waypointRepository = waypointRepository;
+        this(waypointRepository, new SolarPositionService());
     }
 
-    public double sunAzimuthDegrees(String plannedDepartureDateTime) {
-        int minutes = localTimeMinutes(plannedDepartureDateTime);
-        if (!hasUsefulDaylight(minutes)) {
-            return 0.0;
-        }
+    @Autowired
+    public SunExposureService(MockWaypointRepository waypointRepository, SolarPositionService solarPositionService) {
+        this.waypointRepository = waypointRepository;
+        this.solarPositionService = solarPositionService;
+    }
 
-        double daylightProgress = (minutes - DAYLIGHT_START_MINUTES) / (DAYLIGHT_END_MINUTES - DAYLIGHT_START_MINUTES);
+    /** Posicion astronomica del sol en el lugar y la hora local indicados. */
+    public SolarPosition solarPosition(String plannedDepartureDateTime, double latitude, double longitude) {
+        return solarPositionService.position(plannedDepartureDateTime, latitude, longitude);
+    }
 
-        return 90.0 + daylightProgress * 180.0;
+    /**
+     * Azimut solar real en el lugar y la hora indicados. Devuelve 0.0 cuando el sol esta
+     * bajo el horizonte, convencion que el resto del servicio interpreta como luz baja.
+     */
+    public double sunAzimuthDegrees(String plannedDepartureDateTime, double latitude, double longitude) {
+        SolarPosition position = solarPosition(plannedDepartureDateTime, latitude, longitude);
+        return position.hasUsefulLight() ? position.azimuthDegrees() : 0.0;
     }
 
     public double sunExposureScore(FlightRoute route, Waypoint departureAirport, double sunAzimuthDegrees, String plannedDepartureDateTime) {
@@ -62,9 +73,13 @@ public class SunExposureService {
             double sunAzimuthDegrees,
             String plannedDepartureDateTime
     ) {
-        int minutes = localTimeMinutes(plannedDepartureDateTime);
+        boolean usefulLight = solarPosition(
+                plannedDepartureDateTime,
+                departureAirport.latitude(),
+                departureAirport.longitude()
+        ).hasUsefulLight();
         List<Waypoint> points = routePoints(route, departureAirport);
-        if (!hasUsefulDaylight(minutes)) {
+        if (!usefulLight) {
             List<RouteLegOrientation> legs = pointsForLegs(points).stream()
                     .map(leg -> routeLegOrientation(leg, 0.0, route, false))
                     .toList();
@@ -433,19 +448,6 @@ public class SunExposureService {
         double c = 2.0 * Math.atan2(Math.sqrt(a), Math.sqrt(1.0 - a));
 
         return earthRadiusKm * c;
-    }
-
-    private boolean hasUsefulDaylight(int minutes) {
-        return minutes >= DAYLIGHT_START_MINUTES && minutes <= DAYLIGHT_END_MINUTES;
-    }
-
-    private int localTimeMinutes(String plannedDepartureDateTime) {
-        String localTime = plannedDepartureDateTime.contains("T")
-                ? plannedDepartureDateTime.substring(plannedDepartureDateTime.indexOf('T') + 1)
-                : plannedDepartureDateTime;
-        String[] parts = localTime.split(":");
-
-        return Integer.parseInt(parts[0]) * 60 + Integer.parseInt(parts[1]);
     }
 
     private double clampScore(double value) {
