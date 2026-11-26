@@ -55,7 +55,6 @@ public class RecommendationService {
     private static final double LOW_TIME_MARGIN_RATIO = 0.90;
     private static final double HIGH_COST_THRESHOLD_EUR = 150.0;
     private static final double SIGHTSEEING_TARGET_USEFUL_TIME_RATIO = 0.85;
-    private static final String TIME_DISCARD_REASON = "Estimated route time exceeds useful available time plus 25% tolerance";
     private static final String DAYLIGHT_DISCARD_REASON = "Estimated landing is after the daylight limit (end of civil twilight minus margin)";
     private static final DateTimeFormatter LOCAL_TIME_FORMAT = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm");
     private static final String FINAL_SELECTION_DISCARD_REASON = "Not selected after score and diversity recommendation limit";
@@ -184,7 +183,7 @@ public class RecommendationService {
                         scoredRoute.route().id(),
                         scoredRoute.route().name(),
                         "SCORING_TIME_FILTER",
-                        TIME_DISCARD_REASON,
+                        recommendationTimeService.timeDiscardReason(),
                         scoredRoute.recommendation().estimatedTimeMinutes(),
                         round(recommendationTimeService.allowedTimeLimitMinutes(run.usefulAvailableTimeMinutes()))
                 ))
@@ -549,7 +548,9 @@ public class RecommendationService {
                     + " menos " + recommendationTimeService.daylightLandingMarginMinutes() + " min de margen).");
         }
         if (recommendations.size() < MIN_RECOMMENDATIONS) {
-            warnings.add("Fewer than 3 candidate routes fit within the available flight time plus 25% tolerance.");
+            warnings.add("Solo se han encontrado " + recommendations.size() + " rutas que encajen en el tiempo util disponible ("
+                    + Math.round(run.usefulAvailableTimeMinutes()) + " min, con una tolerancia del "
+                    + recommendationTimeService.overrunTolerancePercent() + " %). Prueba con mas tiempo o con otra hora de salida.");
         }
         return warnings;
     }

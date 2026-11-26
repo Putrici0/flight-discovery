@@ -305,7 +305,8 @@ class RecommendationServiceTest {
         var response = recommendationService.recommend(requestWithAvailableTime(1));
 
         assertTrue(response.recommendations().size() < 3);
-        assertTrue(response.warnings().contains("Fewer than 3 candidate routes fit within the available flight time plus 25% tolerance."));
+        assertTrue(response.warnings().stream()
+                .anyMatch(warning -> warning.startsWith("Solo se han encontrado") && warning.contains("tolerancia del 25 %")));
     }
 
     @Test

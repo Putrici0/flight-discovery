@@ -53,6 +53,16 @@ public class RecommendationTimeService {
         return Math.min(usefulAvailableTimeMinutes, limit.minutesUntilLatestLanding());
     }
 
+    /** Tolerancia sobre el tiempo util en porcentaje (1.25 -> 25). */
+    public long overrunTolerancePercent() {
+        return Math.round((properties.maxOverrunRatio() - 1.0) * 100.0);
+    }
+
+    /** Motivo de descarte por tiempo, con la tolerancia configurada. */
+    public String timeDiscardReason() {
+        return "Estimated route time exceeds useful available time plus " + overrunTolerancePercent() + "% tolerance";
+    }
+
     public int daylightLandingMarginMinutes() {
         return properties.daylightLandingMarginMinutes();
     }

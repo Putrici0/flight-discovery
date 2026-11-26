@@ -370,7 +370,7 @@ Campos destacados:
 - Penalizacion de rutas demasiado cortas: si `preference` no es `short`, las rutas por debajo del 40% del tiempo util penalizan mucho y las de 40%-60% penalizan moderadamente. Si `preference` es `short`, esas rutas no se penalizan por duracion.
 - `routeDurationCategory`: clasifica cada recomendacion como `TOO_SHORT`, `SHORT`, `GOOD_FIT`, `LONG`, `SLIGHTLY_OVER_TIME` o `TOO_LONG` segun la proporcion entre `estimatedTimeMinutes` y `usefulAvailableTimeMinutes`.
 - Seleccion final: prioriza primero rutas locales, despues encaje temporal, preferencia y score. Las rutas entre islas existen, pero no deben superar a buenas rutas locales salvo preferencia `inter-island`, `islands`, `cross-country` o `adventure`.
-- Tolerancia de tiempo: se permiten rutas hasta 125% del tiempo util; por encima se descartan.
+- Tolerancia de tiempo: por defecto se permiten rutas hasta 125% del tiempo util; por encima se descartan. Se configura con `flight-discovery.engine.max-overrun-ratio` en `application.properties`, igual que el resto de parametros y pesos del motor.
 - Explicacion: indica si la ruta aprovecha poco, bien o demasiado el tiempo disponible, y muestra los minutos de observacion escenica local cuando se han anadido. La geometria operativa aparece en `flightPath`.
 
 ## Datos Mock

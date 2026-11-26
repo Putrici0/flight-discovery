@@ -45,7 +45,6 @@ public class RouteCandidateGenerator {
             "volcanic",
             "panoramic"
     );
-    private static final String TIME_DISCARD_REASON = "Estimated route time exceeds useful available time plus 25% tolerance";
     private static final String CANDIDATE_LIMIT_DISCARD_REASON = "Not selected after dynamic candidate preference and diversity limit";
 
     private final MockWaypointRepository waypointRepository;
@@ -74,6 +73,11 @@ public class RouteCandidateGenerator {
     ) {
         this(waypointRepository, routeCalculationService, routeCandidateSelectionService,
                 RecommendationEngineProperties.defaults());
+    }
+
+    private String timeDiscardReason() {
+        return "Estimated route time exceeds useful available time plus "
+                + Math.round((properties.maxOverrunRatio() - 1.0) * 100.0) + "% tolerance";
     }
 
     public List<FlightRoute> generate(
@@ -119,7 +123,7 @@ public class RouteCandidateGenerator {
             } else {
                 discardedCandidates.add(new RouteCandidateDiscard(
                         candidate,
-                        TIME_DISCARD_REASON,
+                        timeDiscardReason(),
                         round(estimatedTimeMinutes),
                         round(limitMinutes)
                 ));
