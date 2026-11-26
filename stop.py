@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Detiene Flight Discovery (backend y frontend) arrancado con start.py.
 
 Uso:

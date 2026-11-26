@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Arranca Flight Discovery completo (backend Spring Boot + frontend Angular).
 
 Uso:
