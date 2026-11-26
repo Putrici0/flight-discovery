@@ -56,11 +56,25 @@ interface MapLayerState {
 }
 
 
-function currentLocalDateTimeValue(): string {
-  const now = new Date();
-  const offsetMilliseconds = now.getTimezoneOffset() * 60_000;
-
-  return new Date(now.getTime() - offsetMilliseconds).toISOString().slice(0, 16);
+/**
+ * Hora de salida por defecto: la proxima franja de 15 min si aun queda dia por delante
+ * (entre las 07:00 y las 16:00); si no, mañana a las 10:00. Asi el formulario no propone
+ * por defecto una salida nocturna sin rutas posibles.
+ */
+function defaultDepartureDateTimeValue(): string {
+  const date = new Date();
+  date.setSeconds(0, 0);
+  const hour = date.getHours();
+  if (hour >= 7 && hour < 16) {
+    date.setMinutes(Math.ceil(date.getMinutes() / 15) * 15);
+  } else {
+    if (hour >= 16) {
+      date.setDate(date.getDate() + 1);
+    }
+    date.setHours(10, 0, 0, 0);
+  }
+  const offsetMilliseconds = date.getTimezoneOffset() * 60_000;
+  return new Date(date.getTime() - offsetMilliseconds).toISOString().slice(0, 16);
 }
 
 @Component({
@@ -80,7 +94,7 @@ export class AppComponent implements OnInit, AfterViewInit, OnDestroy {
     fuelPricePerLiter: null,
     preference: 'coast',
     safetyMarginPercent: 15,
-    plannedDepartureDateTime: currentLocalDateTimeValue(),
+    plannedDepartureDateTime: defaultDepartureDateTimeValue(),
     weatherProvider: 'open-meteo'
   };
 
@@ -104,6 +118,8 @@ export class AppComponent implements OnInit, AfterViewInit, OnDestroy {
   protected readonly showDebugInfo = isDevMode();
   protected selectedRouteIndex = 0;
   protected isLoading = false;
+  /** Ya se ha hecho al menos una busqueda (para distinguir "sin buscar" de "sin resultados"). */
+  protected hasSearched = false;
   protected errorMessage = '';
   protected fuelType = '';
   protected mapLayers: MapLayerState = {
@@ -212,6 +228,7 @@ export class AppComponent implements OnInit, AfterViewInit, OnDestroy {
 
   protected recommendRoutes(): void {
     this.isLoading = true;
+    this.hasSearched = true;
     this.errorMessage = '';
     this.recommendations = [];
     this.debugInfo = undefined;

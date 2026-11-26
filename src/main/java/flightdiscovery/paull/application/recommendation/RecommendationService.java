@@ -330,6 +330,7 @@ public class RecommendationService {
 
         return new RecommendationRun(
                 request.preference(),
+                LocalDateTime.parse(request.effectivePlannedDepartureDateTime()),
                 aircraft,
                 departureAirport,
                 fuelPrice,
@@ -555,9 +556,19 @@ public class RecommendationService {
             return warnings;
         }
         if (limit.departureBeforeDawn()) {
-            warnings.add("La salida prevista es anterior al crepusculo civil matutino ("
-                    + formatLocal(limit.window().civilDawn()) + "). No se recomiendan rutas nocturnas.");
-        } else if (isDaylightLimitApplied(run)) {
+            warnings.add("La salida prevista (" + formatClock(run.plannedDeparture()) + ") es de noche: todavia no hay luz "
+                    + "hasta las " + formatClock(limit.window().civilDawn()) + " (amanece a las "
+                    + formatClock(limit.window().sunrise()) + "). Elige una hora de salida con luz de dia.");
+            return warnings;
+        }
+        if (limit.latestLandingTime() != null && run.usefulAvailableTimeMinutes() <= 0.0) {
+            warnings.add("La salida prevista (" + formatClock(run.plannedDeparture()) + ") es demasiado tarde: para volar con luz "
+                    + "hay que aterrizar antes de las " + formatClock(limit.latestLandingTime()) + " (el sol se pone a las "
+                    + formatClock(limit.window().sunset()) + "). Elige una hora de salida anterior o un dia distinto, "
+                    + "por ejemplo por la manana (amanece a las " + formatClock(limit.window().sunrise()) + ").");
+            return warnings;
+        }
+        if (isDaylightLimitApplied(run)) {
             warnings.add("Tiempo util reducido a " + Math.round(run.usefulAvailableTimeMinutes())
                     + " min para aterrizar antes de las " + formatClock(limit.latestLandingTime())
                     + " (fin del crepusculo civil " + formatClock(limit.window().civilDusk())
@@ -806,6 +817,7 @@ public class RecommendationService {
 
     private record RecommendationRun(
             String preference,
+            LocalDateTime plannedDeparture,
             Aircraft aircraft,
             Airport departureAirport,
             FuelPrice fuelPrice,

@@ -738,12 +738,22 @@ class RecommendationServiceTest {
     }
 
     @Test
+    void eveningDepartureAfterTheDaylightLimitExplainsTheProblem() {
+        var response = recommendationService.recommend(requestWithPlannedDepartureDateTime("2026-11-27T19:25"));
+
+        assertTrue(response.recommendations().isEmpty());
+        assertEquals(1, response.warnings().size());
+        assertTrue(response.warnings().getFirst().startsWith("La salida prevista (19:25) es demasiado tarde"));
+        assertTrue(response.warnings().getFirst().contains("el sol se pone a las 18:0"));
+    }
+
+    @Test
     void nightDepartureReturnsNoRoutes() {
         var response = recommendationService.recommend(requestWithPlannedDepartureDateTime("2026-11-27T05:30"));
 
         assertTrue(response.daylight().departureBeforeDawn());
         assertTrue(response.recommendations().isEmpty());
-        assertTrue(response.warnings().stream().anyMatch(warning -> warning.contains("crepusculo civil matutino")));
+        assertTrue(response.warnings().stream().anyMatch(warning -> warning.contains("es de noche")));
     }
 
     @Test

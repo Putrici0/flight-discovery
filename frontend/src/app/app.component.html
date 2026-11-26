@@ -233,7 +233,9 @@
         </div>
 
         <p class="empty-state" *ngIf="!isLoading && !errorMessage && recommendations.length === 0">
-          Todavia no hay recomendaciones.
+          {{ hasSearched
+            ? 'No hay rutas para estos datos. Revisa los avisos de abajo.'
+            : 'Todavia no hay recomendaciones. Rellena el formulario y pulsa "Recomendar rutas".' }}
         </p>
 
         <p class="error" *ngIf="errorMessage">{{ errorMessage }}</p>
