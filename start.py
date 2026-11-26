@@ -194,6 +194,12 @@ def main() -> None:
 
     # 4. Arranque
     backend_cmd = command_for(maven, "spring-boot:run")
+    if IS_WINDOWS:
+        # Java usa su propio almacen de certificados. En Windows, antivirus o proxies que
+        # inspeccionan HTTPS instalan su certificado raiz solo en el almacen del sistema, y
+        # entonces las llamadas a AviationWeather/Open-Meteo fallan con "unable to find valid
+        # certification path". Usar el almacen de Windows lo resuelve sin desactivar TLS.
+        backend_cmd.append("-Dspring-boot.run.jvmArguments=-Djavax.net.ssl.trustStoreType=Windows-ROOT")
     if args.weather:
         backend_cmd.append(f"-Dspring-boot.run.arguments=--weather.provider={args.weather}")
     backend_log = RUN_DIR / "backend.log"
