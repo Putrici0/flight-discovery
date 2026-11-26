@@ -301,8 +301,16 @@ class RecommendationServiceTest {
     }
 
     @Test
+    void explainsWhenReserveLeavesNoUsefulTime() {
+        var response = recommendationService.recommend(requestWithAvailableTime(30));
+
+        assertTrue(response.recommendations().isEmpty());
+        assertTrue(response.warnings().stream().anyMatch(warning -> warning.contains("no cubre la reserva del avion (45 min)")));
+    }
+
+    @Test
     void returnsWarningWhenFewerThanThreeRoutesAreAvailableAfterFiltering() {
-        var response = recommendationService.recommend(requestWithAvailableTime(1));
+        var response = recommendationService.recommend(requestWithUsefulTime(1));
 
         assertTrue(response.recommendations().size() < 3);
         assertTrue(response.warnings().stream()

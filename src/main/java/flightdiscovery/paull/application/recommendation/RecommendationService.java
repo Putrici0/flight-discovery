@@ -538,6 +538,12 @@ public class RecommendationService {
     private List<String> warnings(List<RecommendedRouteResponse> recommendations, RecommendationRun run) {
         List<String> warnings = new ArrayList<>();
         DaylightLimit limit = run.daylightLimit();
+        if (run.usefulTimeBeforeDaylightMinutes() <= 0.0) {
+            warnings.add("El tiempo disponible no cubre la reserva del avion ("
+                    + run.aircraft().recommendedReserveMinutes() + " min) y el margen de seguridad, "
+                    + "asi que no queda tiempo util de vuelo. Indica mas tiempo disponible.");
+            return warnings;
+        }
         if (limit.departureBeforeDawn()) {
             warnings.add("La salida prevista es anterior al crepusculo civil matutino ("
                     + formatLocal(limit.window().civilDawn()) + "). No se recomiendan rutas nocturnas.");
