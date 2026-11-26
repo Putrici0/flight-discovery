@@ -1225,7 +1225,7 @@ export class AppComponent implements AfterViewInit, OnDestroy {
         fillOpacity: 0.08,
         dashArray: '6 8'
       })
-        .bindPopup(maneuver.instruction)
+        .bindPopup(maneuver.description)
         .addTo(this.routesLayer);
 
       const orbitPoints = maneuver.orbitPath?.map((point) => [point.latitude, point.longitude] as L.LatLngExpression) ?? [];
@@ -1237,7 +1237,7 @@ export class AppComponent implements AfterViewInit, OnDestroy {
           lineCap: 'round',
           lineJoin: 'round'
         })
-          .bindPopup(maneuver.instruction)
+          .bindPopup(maneuver.description)
           .addTo(this.routesLayer);
 
         const firstOrbitPoint = maneuver.orbitPath?.[0];
@@ -1245,7 +1245,7 @@ export class AppComponent implements AfterViewInit, OnDestroy {
           L.marker([firstOrbitPoint.latitude, firstOrbitPoint.longitude], {
             icon: this.orbitStartIcon
           })
-            .bindPopup(`Inicio orbita<br>${maneuver.instruction}`)
+            .bindPopup(`Sector de observacion sugerido<br>${maneuver.description}`)
             .addTo(this.routesLayer);
         }
       }

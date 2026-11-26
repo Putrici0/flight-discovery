@@ -158,7 +158,7 @@ class RecommendationServiceTest {
         assertTrue(scenicLocalRecommendation.sightseeingTimeMinutes() <= 30.0);
         assertTrue(scenicLocalRecommendation.flightPath().size() > scenicLocalRecommendation.waypoints().size() + 2);
         assertFalse(scenicLocalRecommendation.sightseeingManeuvers().isEmpty());
-        assertTrue(scenicLocalRecommendation.sightseeingManeuvers().getFirst().instruction().contains("orbita visual"));
+        assertTrue(scenicLocalRecommendation.sightseeingManeuvers().getFirst().description().contains("Zona de observacion sugerida"));
         assertFalse(scenicLocalRecommendation.sightseeingManeuvers().getFirst().orbitPath().isEmpty());
         assertTrue(scenicLocalRecommendation.explanation().contains("observacion escenica local"));
     }

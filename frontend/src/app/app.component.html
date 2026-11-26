@@ -353,9 +353,9 @@
           </dl>
 
           <div class="maneuvers" *ngIf="route.sightseeingManeuvers?.length">
-            <h4>Maniobras escenicas</h4>
+            <h4>Zonas de observacion sugeridas</h4>
             <ul>
-              <li *ngFor="let maneuver of route.sightseeingManeuvers ?? []">{{ maneuver.instruction }}</li>
+              <li *ngFor="let maneuver of route.sightseeingManeuvers ?? []">{{ maneuver.description }}</li>
             </ul>
           </div>
 
@@ -597,7 +597,7 @@
           </dl>
           <div class="maneuvers compact-maneuvers" *ngIf="route.sightseeingManeuvers?.length">
             <ul>
-              <li *ngFor="let maneuver of route.sightseeingManeuvers ?? []">{{ maneuver.instruction }}</li>
+              <li *ngFor="let maneuver of route.sightseeingManeuvers ?? []">{{ maneuver.description }}</li>
             </ul>
           </div>
           <div class="sun-note" *ngIf="route.sunExposureSummary">

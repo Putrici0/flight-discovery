@@ -200,7 +200,7 @@ export interface SightseeingManeuver {
   sunAzimuthDegrees?: number;
   preferredViewingBearingDegrees?: number;
   orbitPath?: Waypoint[];
-  instruction: string;
+  description: string;
 }
 
 export interface RecommendationResponse {

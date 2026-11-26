@@ -4,6 +4,12 @@ import java.util.List;
 
 import flightdiscovery.paull.domain.model.Waypoint;
 
+/**
+ * Zona de observacion sugerida alrededor de un punto de interes.
+ *
+ * <p>Es una sugerencia recreativa de alto nivel, no una instruccion de maniobra: la forma,
+ * altura y sentido de cualquier viraje son decision del piloto.</p>
+ */
 public record SightseeingManeuverResponse(
         String waypointName,
         String maneuverType,
@@ -12,6 +18,6 @@ public record SightseeingManeuverResponse(
         double sunAzimuthDegrees,
         double preferredViewingBearingDegrees,
         List<Waypoint> orbitPath,
-        String instruction
+        String description
 ) {
 }

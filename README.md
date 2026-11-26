@@ -204,7 +204,7 @@ Respuesta resumida:
           "maneuverType": "CLOCKWISE_ORBIT",
           "minutes": 6.0,
           "radiusKm": 3.0,
-          "instruction": "Realizar una orbita visual alrededor de Telde durante 6.0 minutos, radio aproximado 3.0 km."
+          "description": "Zona de observacion sugerida alrededor de Telde (unos 6.0 min, radio orientativo 3.0 km). La luz lateral es mas favorable observando desde el sector de 222 grados. La forma, altura y sentido de cualquier maniobra son decision del piloto segun la normativa, el espacio aereo y las alturas minimas aplicables."
         }
       ],
       "approximateDistanceKm": 120.5,
@@ -340,7 +340,7 @@ Campos destacados:
 - Tiempo estimado: tiempo base + tiempo escenico.
 - `flightPath`: trayectoria dibujable para el mapa. Incluye aeropuerto, waypoints, regreso y puntos intermedios de orbita cuando hay observacion escenica.
 - La animacion del avion en frontend interpola posicion sobre `flightPath` segun `estimatedTimeMinutes`; es una representacion visual aproximada, no tracking real.
-- `sightseeingManeuvers`: maniobras escenicas explicitas, con waypoint, duracion, radio e instruccion legible.
+- `sightseeingManeuvers`: zonas de observacion sugeridas, con waypoint, duracion, radio orientativo y una descripcion no imperativa (no son instrucciones de maniobra).
 - `plannedDepartureDateTime`: fecha y hora local prevista de salida, opcional, en formato `yyyy-MM-ddTHH:mm`. Si no se envia, el backend usa la fecha/hora actual. Se usa para estimar azimut solar y comparar la orientacion de cada tramo.
 - `sunExposureScore`: puntuacion aproximada de exposicion solar. Baja gradualmente cuando una parte significativa de la ruta queda con el sol de frente.
 - `legOrientations`: analisis por tramo con rumbo del avion, azimut solar, angulo relativo, posicion del sol (`FRONT`, `BEHIND`, `LEFT`, `RIGHT`), penalizacion frontal y lado recomendado de vistas cuando se puede inferir.

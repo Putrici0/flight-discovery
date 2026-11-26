@@ -98,14 +98,31 @@ public class SightseeingService {
                             round(sunAzimuthDegrees),
                             round(preferredViewingBearingDegrees),
                             orbitPath,
-                            "Realizar una orbita visual orientada por sol alrededor de " + waypoint.name()
-                                    + " durante " + round(sightseeingMinutesPerWaypoint)
-                                    + " minutos, radio aproximado " + round(radiusKm)
-                                    + " km, iniciando por el sector " + round(preferredViewingBearingDegrees)
-                                    + " grados para mantener el sol lateral y mejorar la observacion."
+                            viewingZoneDescription(
+                                    waypoint.name(),
+                                    sightseeingMinutesPerWaypoint,
+                                    radiusKm,
+                                    preferredViewingBearingDegrees
+                            )
                     );
                 })
                 .toList();
+    }
+
+    static final String PILOT_DECISION_NOTE = "La forma, altura y sentido de cualquier maniobra son decision "
+            + "del piloto segun la normativa, el espacio aereo y las alturas minimas aplicables.";
+
+    private String viewingZoneDescription(
+            String waypointName,
+            double minutes,
+            double radiusKm,
+            double preferredViewingBearingDegrees
+    ) {
+        return "Zona de observacion sugerida alrededor de " + waypointName
+                + " (unos " + round(minutes) + " min, radio orientativo " + round(radiusKm) + " km). "
+                + "La luz lateral es mas favorable observando desde el sector de "
+                + Math.round(preferredViewingBearingDegrees) + " grados. "
+                + PILOT_DECISION_NOTE;
     }
 
     private List<Waypoint> sightseeingWaypoints(FlightRoute route) {

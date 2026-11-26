@@ -46,6 +46,9 @@ class SightseeingServiceTest {
 
         assertFalse(maneuvers.isEmpty());
         assertFalse(maneuvers.getFirst().orbitPath().isEmpty());
+        assertTrue(maneuvers.getFirst().description().startsWith("Zona de observacion sugerida"));
+        assertTrue(maneuvers.getFirst().description().contains(SightseeingService.PILOT_DECISION_NOTE));
+        assertFalse(maneuvers.getFirst().description().contains("Realizar"));
         assertTrue(flightPath.size() > route.waypoints().size() + 2);
     }
 
