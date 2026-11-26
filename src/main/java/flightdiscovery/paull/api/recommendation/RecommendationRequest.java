@@ -2,7 +2,11 @@ package flightdiscovery.paull.api.recommendation;
 
 import java.time.Clock;
 import java.time.LocalDateTime;
+import java.time.format.DateTimeParseException;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+
+import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -16,6 +20,7 @@ public record RecommendationRequest(
         String departureAirport,
 
         @Min(value = 1, message = "availableFlightTimeMinutes must be greater than 0")
+        @Max(value = 720, message = "availableFlightTimeMinutes must be less than or equal to 720")
         int availableFlightTimeMinutes,
 
         String aircraftId,
@@ -99,6 +104,24 @@ public record RecommendationRequest(
 
     public int effectiveSafetyMarginPercent() {
         return safetyMarginPercent == null ? 15 : safetyMarginPercent;
+    }
+
+    /**
+     * El patron solo comprueba el formato; esto rechaza fechas imposibles como 2026-13-40T10:00
+     * con un error 400 en lugar de fallar mas tarde con un error 500.
+     */
+    @JsonIgnore
+    @AssertTrue(message = "plannedDepartureDateTime must be a real date and time")
+    public boolean isPlannedDepartureDateTimeValid() {
+        if (plannedDepartureDateTime == null || plannedDepartureDateTime.isBlank()) {
+            return true;
+        }
+        try {
+            LocalDateTime.parse(plannedDepartureDateTime);
+            return true;
+        } catch (DateTimeParseException exception) {
+            return false;
+        }
     }
 
     public String effectivePlannedDepartureDateTime() {

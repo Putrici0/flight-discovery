@@ -124,6 +124,50 @@ class RecommendationControllerTest {
     }
 
     @Test
+    void unknownAirportReturnsClearBadRequest() throws Exception {
+        mockMvc.perform(post("/api/recommendations")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                {
+                  "departureAirport": "XXXX",
+                  "availableFlightTimeMinutes": 120,
+                  "aircraftId": "cessna-172",
+                  "preference": "coast",
+                  "plannedDepartureDateTime": "2026-08-25T10:00"
+                }
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("departureAirport must match a known airport"))
+                .andExpect(jsonPath("$.errors[0]").value("departureAirport must match a known airport"));
+    }
+
+    @Test
+    void impossibleDateReturnsBadRequestInsteadOfServerError() throws Exception {
+        mockMvc.perform(post("/api/recommendations")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                {
+                  "departureAirport": "GCLP",
+                  "availableFlightTimeMinutes": 120,
+                  "aircraftId": "cessna-172",
+                  "preference": "coast",
+                  "plannedDepartureDateTime": "2026-02-30T10:00"
+                }
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors[0]").value(org.hamcrest.Matchers.containsString("real date")));
+    }
+
+    @Test
+    void malformedJsonReturnsBadRequest() throws Exception {
+        mockMvc.perform(post("/api/recommendations")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"departureAirport\": \"GCLP\", \"availableFlightTimeMinutes\": \"mucho\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").exists());
+    }
+
+    @Test
     void returnsWarningsWhenTimeFilterLeavesFewerThanThreeRecommendations() throws Exception {
         String requestBody = """
                 {
