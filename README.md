@@ -13,6 +13,20 @@ Flight Discovery es una herramienta orientativa de recomendacion recreativa. No 
 - Node.js 20 o superior
 - npm
 
+## Arranque y parada rapidos
+
+Con Python 3.8+ (solo libreria estandar) se puede arrancar y parar todo desde cualquier IDE o terminal:
+
+```bash
+python start.py                      # arranca backend y frontend, espera a que respondan y abre el navegador
+python start.py --weather open-meteo # igual, con meteorologia real
+python start.py --no-browser         # sin abrir el navegador
+python stop.py                       # para todo lo arrancado con start.py
+python stop.py --force-ports         # ademas libera los puertos 8080 y 4200
+```
+
+`start.py` usa `mvnw` si existe, si no `mvn` del PATH y, como ultimo recurso, el Maven de `.tools/`. Ejecuta `npm install` la primera vez. Los logs y el registro de procesos se guardan en `.run/` (ignorado por git).
+
 ## Estructura
 
 - `src/main/java/flightdiscovery/paull/`: backend Spring Boot.
