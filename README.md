@@ -350,26 +350,23 @@ Campos destacados:
 - Coste: combustible estimado * precio por litro.
 - `usefulAvailableTimeMinutes`: tiempo disponible menos reserva recomendada del avion y margen de seguridad.
 - `targetDurationMinutes`: referencia interna para `timeFitScore`. Se calcula como `usefulAvailableTimeMinutes * 0.85`, pero la seleccion final puede preferir rutas locales mas cortas si son recreativamente mas coherentes.
-- Generacion dinamica: se crean muchas rutas circulares razonables con 1, 2 y, cuando hay al menos 90 minutos utiles, 3 o mas waypoints visuales compatibles con el aeropuerto de salida.
-- Coherencia geografica: las rutas generadas usan agrupaciones por paisaje y rumbo, ordenacion por vecino cercano y filtros de desvio para evitar zigzags, waypoints casi duplicados y grandes rodeos por puntos de poco valor.
-- Rutas entre islas: el catalogo mock incluye mas puntos de ambas islas para que una travesia pueda proponer referencias visuales cercanas durante el camino, no solo un salto directo.
-- Bandas de duracion para candidatas generadas:
-  - `short`: 30% a 50% del tiempo util.
-  - `medium`: 50% a 75%.
-  - `long`: 75% a 100%.
-  - `extended`: 100% a 125%, permitidas con warning.
-- Generacion por bandas: el generador intenta conservar candidatas `long`, `medium`, `extended` y `short` para evitar que la seleccion quede dominada por rutas muy cortas. Tambien mantiene variedad de tipos de ruta y puede pasar hasta 80 candidatas diversas a scoring.
-- Diversidad por similitud: antes de seleccionar el top final se penalizan rutas demasiado parecidas segun waypoints compartidos y cercania geografica aproximada entre puntos. El debug marca descartes por similitud.
+- Generacion dinamica (`RouteCandidateGenerator`): busqueda en haz (beam search) sobre los waypoints visuales. Amplia caminos desde el aeropuerto hasta 8 waypoints; en cada nivel conserva los 160 caminos mas prometedores repartidos por 8 sectores alrededor del aeropuerto. Trabaja con matrices de distancias y rumbos precalculadas, por eso tarda del orden de 100-600 ms.
+- Coherencia geografica: una ampliacion solo es valida si puede volver al aeropuerto dentro del limite de tiempo, no gira mas de 150 grados (sin idas y vueltas sobre el mismo tramo), no cruza su propio recorrido, no pasa un tramo largo por encima del aeropuerto y no separa menos de 3 km dos puntos. Al cerrar la ruta se exige que el regreso no cruce el recorrido y que la tortuosidad (distancia / perimetro de la envolvente) no supere 1,35.
+- Islas por coordenadas: la isla de cada waypoint y del aeropuerto se calcula con `CanaryIsland`, no con etiquetas fijas. Asi, saliendo de Tenerife, el Teide o Anaga son puntos locales (antes se trataban como "otra isla" y quedaban fuera).
+- Valoracion de candidatas: encaje con el tiempo util (incluido el tiempo de observacion que se anadira despues), interes visual y preferencia, con los mismos pesos que el `totalScore`.
+- Rutas entre islas automaticas: si la isla no ofrece al menos 3 rutas distintas que usen el 70% del tiempo util (o el usuario pide `inter-island`), se repite la busqueda con waypoints de otras islas (los del catalogo para ese aeropuerto o a menos de 150 km). Entonces no se penalizan y reciben la mitad de las plazas de candidatas.
+- Diversidad (MMR): el generador elige hasta 60 candidatas equilibrando puntuacion y parecido con las ya elegidas, y descarta las casi iguales (similitud >= 0,62). Cada una se devuelve tambien en sentido inverso para que la orientacion solar decida el mejor.
 - Meteorologia por ruta recomendada: ademas del valor meteorologico representativo usado por el scoring, se calcula `routeWeatherSummary` consultando hasta 3 puntos: aeropuerto de salida, primer waypoint como waypoint principal y ultimo waypoint antes de volver. Si hay waypoints repetidos o menos puntos disponibles, se reducen las consultas.
 - `routeWeatherSummary`: agrega viento medio y maximo, nubosidad media, probabilidad maxima de precipitacion, visibilidad minima, temperatura media, `weatherScore`, `provider` e `isMock`.
 - `weatherScore`: se calcula desde el resumen de ruta multi-punto. Penaliza viento alto, precipitacion alta, nubosidad muy alta y visibilidad baja, y siempre se limita a 0-100.
 - La capa meteorologica temporal del frontend no cambia el scoring. Sirve para explorar condiciones estimadas alrededor de `plannedDepartureDateTime` y diferencia visualmente forecast Open-Meteo, datos mock, radar RainViewer real reciente y METAR/TAF aeronautico.
 - METAR/TAF: se consulta mediante AviationWeather.gov para aeropuerto de salida y aeropuertos cercanos/relevantes. Se muestra como informacion aeronautica separada con cache, raw text, estructura util y edad del dato. No modifica `weatherScore`.
-- Scoring: combina `weatherScore`, `timeFitScore`, `preferenceScore`, interes visual, calidad visual/orientacion y coste. Las rutas `inter-island` reciben una penalizacion por defecto salvo preferencia explicita.
+- Scoring: combina `weatherScore`, `timeFitScore`, `preferenceScore`, interes visual, calidad visual/orientacion y coste. Las rutas `inter-island` reciben una penalizacion salvo preferencia explicita o cuando el generador las justifica porque la isla no aprovecha el tiempo.
 - `timeFitScore`: puntua mejor las rutas cercanas a `targetDurationMinutes`, permite rutas hasta el 125% del tiempo util y descarta el encaje temporal por encima de ese margen.
 - Penalizacion de rutas demasiado cortas: si `preference` no es `short`, las rutas por debajo del 40% del tiempo util penalizan mucho y las de 40%-60% penalizan moderadamente. Si `preference` es `short`, esas rutas no se penalizan por duracion.
 - `routeDurationCategory`: clasifica cada recomendacion como `TOO_SHORT`, `SHORT`, `GOOD_FIT`, `LONG`, `SLIGHTLY_OVER_TIME` o `TOO_LONG` segun la proporcion entre `estimatedTimeMinutes` y `usefulAvailableTimeMinutes`.
-- Seleccion final: prioriza primero rutas locales, despues encaje temporal, preferencia y score. Las rutas entre islas existen, pero no deben superar a buenas rutas locales salvo preferencia `inter-island`, `islands`, `cross-country` o `adventure`.
+- Seleccion final (`RecommendationSelectionService`, MMR): primero rutas que aprovechan el tiempo (GOOD_FIT, LONG, SLIGHTLY_OVER_TIME), despues cortas y solo al final demasiado cortas. Nunca dos rutas casi iguales (ni una ruta y su sentido inverso). Un waypoint aparece en 2 recomendaciones como maximo mientras haya alternativas, 3 si faltan, y 4 solo para no recurrir a rutas que no aprovechan el tiempo.
+- Aviso de catalogo: si ninguna ruta llega al 65% del tiempo util (por ejemplo 4 horas saliendo de Tenerife), la respuesta lo dice en lugar de ocultarlo.
 - Tolerancia de tiempo: por defecto se permiten rutas hasta 125% del tiempo util; por encima se descartan. Se configura con `flight-discovery.engine.max-overrun-ratio` en `application.properties`, igual que el resto de parametros y pesos del motor.
 - Explicacion: indica si la ruta aprovecha poco, bien o demasiado el tiempo disponible, y muestra los minutos de observacion escenica local cuando se han anadido. La geometria operativa aparece en `flightPath`.
 

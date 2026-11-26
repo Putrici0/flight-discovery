@@ -26,14 +26,10 @@ Capas principales:
 2. `RecommendationService` resuelve aeropuerto, avion, velocidad, consumo y precio de combustible, y coordina servicios especializados sin cambiar el contrato publico.
 3. `RecommendationTimeService` calcula `usefulAvailableTimeMinutes` restando la reserva recomendada del avion y aplicando el margen de seguridad. Este valor funciona como limite operativo y orientacion, no como obligacion de rellenar minutos.
 4. `targetDurationMinutes` es una referencia interna para scoring temporal. Actualmente equivale a `usefulAvailableTimeMinutes * 0.85`, pero la seleccion final puede preferir rutas locales mas cortas cuando tienen mas sentido recreativo.
-5. `RouteCandidateGenerator` crea rutas circulares generadas con 1, 2 y, cuando hay al menos 90 minutos utiles, 3 o mas waypoints visuales compatibles con el aeropuerto. Para rutas multi-waypoint usa conjuntos geograficos por paisaje, rumbo y distancia, y ordena puntos por vecino cercano para evitar zigzags.
-6. Las rutas generadas se filtran por tolerancia maxima de 125% del tiempo util.
-7. Las candidatas se clasifican por bandas de duracion:
-   - `short`: 30% - 50%.
-   - `medium`: 50% - 75%.
-   - `long`: 75% - 100%.
-   - `extended`: 100% - 125%.
-8. `RouteCandidateSelectionService` selecciona hasta 80 candidatas buscando variedad de bandas, tipos de ruta y baja similitud entre rutas. Cuando la preferencia no es interinsular, las rutas locales se ordenan por delante de travesias entre islas. El generador conserva tambien variantes inversas de rutas multi-waypoint para que el scoring pueda comparar orientacion solar y visual.
+5. `RouteCandidateGenerator` genera candidatas con busqueda en haz sobre los waypoints de la isla del aeropuerto (isla calculada por coordenadas con `CanaryIsland`), aplicando reglas geometricas (giro maximo, sin cruces, sin pasar sobre el aeropuerto, tortuosidad) y el limite de tiempo. Si la isla no ofrece 3 rutas distintas que usen el 70% del tiempo util, anade rutas entre islas.
+6. Las candidatas se valoran por encaje temporal (incluida la observacion escenica), interes visual y preferencia, y se eligen hasta 60 con MMR evitando las casi iguales (`RouteSimilarityService`). Se devuelven tambien en sentido inverso.
+7. `RecommendationTimeService` limita el tiempo util por la luz diurna y clasifica la duracion de cada ruta.
+8. Las rutas que no aterrizan antes del limite de luz o superan la tolerancia de tiempo se descartan.
 9. Para cada ruta `RouteWeatherSummaryService` consulta hasta 3 puntos meteorologicos y crea `RouteWeatherSummary`.
 10. `RouteAviationWeatherService` consulta METAR y TAF del aeropuerto de salida y aeropuertos mock cercanos/relevantes. Sus errores se convierten en warnings y no bloquean el scoring ni la respuesta.
 10. `SunExposureService` obtiene la posicion astronomica real del sol (azimut y altura) mediante `SolarPositionService` (commons-suncalc) en las coordenadas del aeropuerto de salida, y calcula rumbo de cada tramo, angulo relativo, lado del sol, penalizacion frontal, lado visual recomendado y `orientationScore`.
@@ -116,19 +112,18 @@ Las rutas demasiado cortas se tratan de forma explicita:
 
 ## Generacion de Rutas
 
-`RouteCandidateGenerator` genera rutas circulares dinamicas desde el aeropuerto de salida:
+`RouteCandidateGenerator` genera rutas circulares con una busqueda en haz (beam search):
 
-- 1 waypoint: salida, waypoint visual y regreso.
-- 2 waypoints: salida, primer waypoint, segundo waypoint y regreso.
-- 3 o mas waypoints: disponibles cuando `usefulAvailableTimeMinutes` es al menos 90 minutos, con un limite de candidatos antes del filtrado temporal para contener la combinatoria.
-- Rutas por paisaje: ventanas coherentes de costa, montana, barrancos, pueblos, puntos historicos, bosques, volcanes y vistas panoramicas.
-- Rutas por geometria: conjuntos ordenados por rumbo o distancia desde el aeropuerto, reordenados por vecino cercano para reducir vueltas sobre el mismo tramo.
+- Nodos: waypoints visuales sin casi duplicados (< 3 km con el mismo paisaje). Locales = misma isla que el aeropuerto segun `CanaryIsland`; remotos = otras islas o mar, si estan en el catalogo del aeropuerto o a menos de 150 km.
+- Ampliacion: hasta 8 waypoints; cada paso debe poder volver al aeropuerto dentro de `usefulAvailableTimeMinutes * maxOverrunRatio`, girar como mucho 150 grados, no cruzar tramos anteriores y no pasar un tramo largo (> 60 km) a menos de 20 km del aeropuerto.
+- Haz: 160 caminos por nivel, ordenados por interes visual, preferencia y progreso hacia la duracion objetivo, con un maximo por sector (8 sectores alrededor del aeropuerto) para repartir el recorrido por toda la isla.
+- Cierre: el regreso no puede cruzar el recorrido y la tortuosidad debe ser <= 1,35.
+- Valoracion: `timeFitScore` (con el tiempo de observacion estimado por `SightseeingService`), `scenicScore` y `preferenceScore` ponderados como en el `totalScore`.
+- Rutas entre islas: solo si el usuario las pide o la isla no ofrece al menos 3 rutas distintas que usen el 70% del tiempo util. En ese caso no se penalizan en el scoring y reciben la mitad de las plazas.
+- Seleccion: MMR (lambda 0,75) sobre las 600 mejores, hasta 60 candidatas, descartando similitud >= 0,62; se anade el sentido inverso de cada una.
+- Rendimiento: matrices de distancias/rumbos y claves de bits; los objetos `FlightRoute` solo se crean para las finalistas.
 
-La generacion usa bandas de duracion para que el conjunto de candidatas no quede sesgado hacia rutas muy cortas. Para cada busqueda intenta conservar rutas `long`, `medium`, `extended` y `short`, y despues rellena con las mejores candidatas restantes. Cuando hay una preferencia como `coast` o `mountain`, reserva la mayoria de las candidatas para rutas que coinciden con la preferencia, pero mantiene alternativas para diversidad.
-
-Antes de que las candidatas lleguen al scoring, `RouteCandidateSelectionService` evita llenar el cupo con rutas casi iguales. `RouteSimilarityService` compara rutas por waypoints compartidos, waypoints cercanos y geometria aproximada. La seleccion final usa la misma metrica para evitar rutas practicamente identicas en el top 5. Los descartes por similitud aparecen en debug como `FINAL_SIMILARITY_FILTER` o con motivo `Too similar to a selected generated candidate`.
-
-Para rutas interinsulares desde GCLP, el catalogo mock permite usar puntos de Tenerife como referencias visuales adicionales cuando la preferencia es `inter-island` o `cross-country`. La intencion es proponer rutas recreativas con puntos cercanos de ambas islas, sin convertir esos puntos en autorizaciones operacionales.
+`RecommendationSelectionService` elige el top 5 con MMR (lambda 0,7) por grupos de duracion: primero rutas que aprovechan el tiempo, despues cortas y por ultimo demasiado cortas. Nunca elige rutas casi iguales y limita cuantas veces aparece un mismo waypoint (2, 3 si faltan alternativas, 4 solo para evitar rutas que no aprovechan el tiempo).
 
 Las rutas locales de alto valor visual pueden recibir `sightseeingTimeMinutes`: minutos explicitos de observacion escenica. No se usan para alargar artificialmente el vuelo; aumentan el tiempo estimado, combustible y coste de forma transparente. Los limites actuales son 12 minutos por waypoint, 30 minutos por ruta y un maximo del 85% del tiempo base.
 
@@ -140,9 +135,10 @@ La API externa no cambia, pero la logica interna se divide en responsabilidades 
 
 - `RecommendationService`: orquesta la request, fusiona rutas predefinidas/generadas y construye la respuesta.
 - `RecommendationTimeService`: tiempo util, tolerancia del 125%, categoria de duracion y textos de encaje temporal.
-- `RecommendationSelectionService`: seleccion final, diversidad de waypoints/tipos/tags y prioridad local frente a interinsular.
-- `RouteCandidateGenerator`: crea rutas dinamicas y descarta las que no caben en tiempo.
-- `RouteCandidateSelectionService`: limita candidatas generadas por preferencia, banda de duracion y tipo de ruta.
+- `RecommendationSelectionService`: seleccion final MMR por grupos de duracion, sin rutas casi iguales y con limite de repeticion de waypoints.
+- `RouteCandidateGenerator`: busqueda en haz con reglas geometricas, rutas entre islas cuando hacen falta y seleccion MMR de candidatas.
+- `RouteGeometry`: rumbos, angulo de giro, cruces de tramos, distancia punto-segmento y envolvente convexa.
+- `CanaryIsland` / `InterIslandPolicy`: isla por coordenadas y reglas comunes sobre rutas entre islas.
 - `RouteSimilarityService`: similitud por waypoints compartidos, proximidad geografica y geometria aproximada.
 - `SightseeingService`: tiempo de observacion, orbitas escenicas y `flightPath`.
 - `SolarPositionService` (`domain/sun`): azimut y altura del sol reales para fecha, hora local (zona Atlantic/Canary) y coordenadas.
