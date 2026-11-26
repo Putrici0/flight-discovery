@@ -1,5 +1,8 @@
 package flightdiscovery.paull.domain.weather;
 
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
@@ -8,6 +11,7 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
@@ -28,18 +32,41 @@ public class OpenMeteoWeatherService implements WeatherService {
             "visibility"
     );
     private static final double DEFAULT_VISIBILITY_METERS = 10000.0;
+    private static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(3);
+    private static final Duration READ_TIMEOUT = Duration.ofSeconds(5);
+    /** Tras un fallo en un punto/hora, no se vuelve a consultar durante este tiempo. */
+    private static final Duration FAILURE_TTL = Duration.ofMinutes(1);
+    /** Limite de entradas en cache; al superarlo se vacia (evita crecimiento ilimitado). */
+    private static final int MAX_CACHE_ENTRIES = 5_000;
 
     private final RestClient restClient;
     private final WeatherService fallbackWeatherService;
     private final Map<String, WeatherData> cache = new ConcurrentHashMap<>();
+    private final Map<String, Instant> failedUntil = new ConcurrentHashMap<>();
+    private final Clock clock;
 
     public OpenMeteoWeatherService() {
-        this(RestClient.builder().baseUrl(BASE_URL).build(), new MockWeatherService());
+        this(RestClient.builder()
+                .baseUrl(BASE_URL)
+                .requestFactory(requestFactoryWithTimeouts())
+                .build(), new MockWeatherService());
     }
 
     OpenMeteoWeatherService(RestClient restClient, WeatherService fallbackWeatherService) {
+        this(restClient, fallbackWeatherService, Clock.systemUTC());
+    }
+
+    OpenMeteoWeatherService(RestClient restClient, WeatherService fallbackWeatherService, Clock clock) {
         this.restClient = restClient;
         this.fallbackWeatherService = fallbackWeatherService;
+        this.clock = clock;
+    }
+
+    private static SimpleClientHttpRequestFactory requestFactoryWithTimeouts() {
+        SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
+        factory.setConnectTimeout(CONNECT_TIMEOUT);
+        factory.setReadTimeout(READ_TIMEOUT);
+        return factory;
     }
 
     @Override
@@ -71,13 +98,23 @@ public class OpenMeteoWeatherService implements WeatherService {
         if (cachedWeatherData != null) {
             return cachedWeatherData;
         }
+        Instant now = clock.instant();
+        Instant retryAfter = failedUntil.get(cacheKey);
+        if (retryAfter != null && retryAfter.isAfter(now)) {
+            throw new WeatherServiceException("Open-Meteo lookup failed recently; not retried yet");
+        }
 
         try {
             OpenMeteoForecastResponse response = fetchForecast(latitude, longitude, plannedDepartureDateTime.toLocalDate());
             WeatherData weatherData = toWeatherData(response, plannedDepartureDateTime);
+            if (cache.size() >= MAX_CACHE_ENTRIES) {
+                cache.clear();
+            }
             cache.put(cacheKey, weatherData);
+            failedUntil.remove(cacheKey);
             return weatherData;
         } catch (RestClientException | IllegalArgumentException | NullPointerException exception) {
+            failedUntil.put(cacheKey, now.plus(FAILURE_TTL));
             throw new WeatherServiceException("Unable to retrieve weather data from Open-Meteo", exception);
         }
     }

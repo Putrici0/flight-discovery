@@ -75,6 +75,13 @@ public class RecommendationService {
     private final RouteAviationWeatherService routeAviationWeatherService;
     private final WeatherService weatherService;
     private final Clock clock;
+    /*
+     * Proveedores elegidos por peticion (weatherProvider). Se crean una sola vez y se
+     * reutilizan para que su cache sirva entre peticiones; antes se creaba uno nuevo
+     * en cada recomendacion y la cache de Open-Meteo se perdia siempre.
+     */
+    private final MockWeatherService requestMockWeatherService = new MockWeatherService();
+    private volatile OpenMeteoWeatherService requestOpenMeteoWeatherService;
 
     public RecommendationService(
             MockRouteRepository routeRepository,
@@ -619,14 +626,28 @@ public class RecommendationService {
     private WeatherService resolveWeatherService(RecommendationRequest request) {
         String requestedProvider = request.requestedWeatherProvider();
         if ("mock".equals(requestedProvider)) {
-            return new MockWeatherService();
+            return weatherService instanceof MockWeatherService ? weatherService : requestMockWeatherService;
         }
 
         if ("open-meteo".equals(requestedProvider)) {
-            return new OpenMeteoWeatherService();
+            return weatherService instanceof OpenMeteoWeatherService ? weatherService : sharedOpenMeteoWeatherService();
         }
 
         return weatherService;
+    }
+
+    private OpenMeteoWeatherService sharedOpenMeteoWeatherService() {
+        OpenMeteoWeatherService service = requestOpenMeteoWeatherService;
+        if (service == null) {
+            synchronized (this) {
+                service = requestOpenMeteoWeatherService;
+                if (service == null) {
+                    service = new OpenMeteoWeatherService();
+                    requestOpenMeteoWeatherService = service;
+                }
+            }
+        }
+        return service;
     }
 
     private double resolveCruiseSpeed(RecommendationRequest request, Aircraft aircraft) {

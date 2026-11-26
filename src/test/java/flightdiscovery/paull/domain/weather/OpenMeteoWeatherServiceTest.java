@@ -103,6 +103,26 @@ class OpenMeteoWeatherServiceTest {
         server.verify();
     }
 
+    @Test
+    void failedLookupIsNotRetriedImmediately() {
+        RestClient.Builder restClientBuilder = RestClient.builder().baseUrl("https://api.open-meteo.com");
+        MockRestServiceServer server = MockRestServiceServer.bindTo(restClientBuilder).build();
+        OpenMeteoWeatherService weatherService = new OpenMeteoWeatherService(
+                restClientBuilder.build(),
+                new MockWeatherService()
+        );
+        // Solo se espera una peticion: la segunda consulta del mismo punto/hora usa la cache de fallos.
+        server.expect(requestTo(containsString("/v1/forecast")))
+                .andRespond(withServerError());
+        LocalDateTime departure = LocalDateTime.parse("2026-08-25T10:00");
+
+        org.junit.jupiter.api.Assertions.assertThrows(WeatherServiceException.class,
+                () -> weatherService.weatherFor(27.93, -15.39, departure));
+        org.junit.jupiter.api.Assertions.assertThrows(WeatherServiceException.class,
+                () -> weatherService.weatherFor(27.93, -15.39, departure));
+        server.verify();
+    }
+
     private FlightRoute route() {
         return new FlightRoute(
                 "test-route",
