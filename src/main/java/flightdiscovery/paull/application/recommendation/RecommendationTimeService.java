@@ -1,5 +1,9 @@
 package flightdiscovery.paull.application.recommendation;
 
+
+
+import org.springframework.beans.factory.annotation.Autowired;
+import flightdiscovery.paull.config.RecommendationEngineProperties;
 import org.springframework.stereotype.Service;
 
 import flightdiscovery.paull.api.recommendation.RecommendedRouteResponse;
@@ -9,8 +13,18 @@ import flightdiscovery.paull.domain.model.Aircraft;
 @Service
 public class RecommendationTimeService {
 
-    static final double MAX_ALLOWED_TIME_OVERRUN_RATIO = 1.25;
     private static final double LOW_TIME_MARGIN_RATIO = 0.90;
+
+    private final RecommendationEngineProperties properties;
+
+    @Autowired
+    public RecommendationTimeService(RecommendationEngineProperties properties) {
+        this.properties = properties;
+    }
+
+    public RecommendationTimeService() {
+        this(RecommendationEngineProperties.defaults());
+    }
 
     public double usefulAvailableTimeMinutes(int availableFlightTimeMinutes, Aircraft aircraft, int safetyMarginPercent) {
         double availableAfterReserveMinutes = Math.max(
@@ -26,7 +40,7 @@ public class RecommendationTimeService {
     }
 
     public double allowedTimeLimitMinutes(double availableTimeMinutes) {
-        return availableTimeMinutes * MAX_ALLOWED_TIME_OVERRUN_RATIO;
+        return availableTimeMinutes * properties.maxOverrunRatio();
     }
 
     public RouteDurationCategory routeDurationCategory(double estimatedTimeMinutes, double usefulAvailableTimeMinutes) {
@@ -52,7 +66,7 @@ public class RecommendationTimeService {
             return RouteDurationCategory.LONG;
         }
 
-        if (usageRatio <= MAX_ALLOWED_TIME_OVERRUN_RATIO) {
+        if (usageRatio <= properties.maxOverrunRatio()) {
             return RouteDurationCategory.SLIGHTLY_OVER_TIME;
         }
 
@@ -74,7 +88,7 @@ public class RecommendationTimeService {
             return "aprovecha bien el tiempo disponible";
         }
 
-        if (usageRatio <= MAX_ALLOWED_TIME_OVERRUN_RATIO) {
+        if (usageRatio <= properties.maxOverrunRatio()) {
             return "aprovecha demasiado el tiempo disponible";
         }
 

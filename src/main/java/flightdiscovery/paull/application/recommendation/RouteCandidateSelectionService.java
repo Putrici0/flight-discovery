@@ -1,5 +1,9 @@
 package flightdiscovery.paull.application.recommendation;
 
+
+
+import org.springframework.beans.factory.annotation.Autowired;
+import flightdiscovery.paull.config.RecommendationEngineProperties;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -12,15 +16,24 @@ import flightdiscovery.paull.domain.model.RouteType;
 @Service
 public class RouteCandidateSelectionService {
 
-    private static final double MAX_ALLOWED_TIME_OVERRUN_RATIO = 1.25;
-    private static final double TARGET_DURATION_RATIO = 0.85;
     private static final int MAX_GENERATED_ROUTES = 80;
     private static final double PREFERRED_ROUTE_RATIO = 0.80;
 
     private final RouteSimilarityService routeSimilarityService;
 
-    public RouteCandidateSelectionService(RouteSimilarityService routeSimilarityService) {
+    private final RecommendationEngineProperties properties;
+
+    @Autowired
+    public RouteCandidateSelectionService(
+            RouteSimilarityService routeSimilarityService,
+            RecommendationEngineProperties properties
+    ) {
         this.routeSimilarityService = routeSimilarityService;
+        this.properties = properties;
+    }
+
+    public RouteCandidateSelectionService(RouteSimilarityService routeSimilarityService) {
+        this(routeSimilarityService, RecommendationEngineProperties.defaults());
     }
 
     public GeneratedRouteCandidate candidate(FlightRoute route, double estimatedTimeMinutes, double availableTimeMinutes) {
@@ -236,7 +249,7 @@ public class RouteCandidateSelectionService {
             return RouteDurationBand.LONG;
         }
 
-        if (usageRatio > 1.0 && usageRatio <= MAX_ALLOWED_TIME_OVERRUN_RATIO) {
+        if (usageRatio > 1.0 && usageRatio <= properties.maxOverrunRatio()) {
             return RouteDurationBand.EXTENDED;
         }
 
@@ -305,6 +318,6 @@ public class RouteCandidateSelectionService {
             return Double.MAX_VALUE;
         }
 
-        return Math.abs(candidate.estimatedTimeMinutes() / availableTimeMinutes - TARGET_DURATION_RATIO);
+        return Math.abs(candidate.estimatedTimeMinutes() / availableTimeMinutes - properties.targetDurationRatio());
     }
 }

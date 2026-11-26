@@ -1,5 +1,9 @@
 package flightdiscovery.paull.application.recommendation;
 
+
+
+import org.springframework.beans.factory.annotation.Autowired;
+import flightdiscovery.paull.config.RecommendationEngineProperties;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashSet;
@@ -22,8 +26,6 @@ import flightdiscovery.paull.domain.repository.MockWaypointRepository;
 public class RouteCandidateGenerator {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(RouteCandidateGenerator.class);
-    private static final double MAX_ALLOWED_TIME_OVERRUN_RATIO = 1.25;
-    private static final double TARGET_DURATION_RATIO = 0.85;
     private static final int MIN_TIME_FOR_THREE_OR_MORE_WAYPOINT_ROUTES = 90;
     private static final int MAX_THREE_OR_MORE_WAYPOINT_CANDIDATES = 220;
     private static final int MIN_TIME_FOR_EXTENDED_WAYPOINT_ROUTES = 180;
@@ -52,14 +54,28 @@ public class RouteCandidateGenerator {
     private final RouteCalculationService routeCalculationService;
     private final RouteCandidateSelectionService routeCandidateSelectionService;
 
+    private final RecommendationEngineProperties properties;
+
+    @Autowired
+    public RouteCandidateGenerator(
+            MockWaypointRepository waypointRepository,
+            RouteCalculationService routeCalculationService,
+            RouteCandidateSelectionService routeCandidateSelectionService,
+            RecommendationEngineProperties properties
+    ) {
+        this.waypointRepository = waypointRepository;
+        this.routeCalculationService = routeCalculationService;
+        this.routeCandidateSelectionService = routeCandidateSelectionService;
+        this.properties = properties;
+    }
+
     public RouteCandidateGenerator(
             MockWaypointRepository waypointRepository,
             RouteCalculationService routeCalculationService,
             RouteCandidateSelectionService routeCandidateSelectionService
     ) {
-        this.waypointRepository = waypointRepository;
-        this.routeCalculationService = routeCalculationService;
-        this.routeCandidateSelectionService = routeCandidateSelectionService;
+        this(waypointRepository, routeCalculationService, routeCandidateSelectionService,
+                RecommendationEngineProperties.defaults());
     }
 
     public List<FlightRoute> generate(
@@ -98,7 +114,7 @@ public class RouteCandidateGenerator {
         List<GeneratedRouteCandidate> timeViableCandidates = new ArrayList<>();
         for (FlightRoute candidate : candidates) {
             double estimatedTimeMinutes = estimatedTimeMinutes(candidate, cruiseSpeedKmh);
-            double limitMinutes = availableTimeMinutes * MAX_ALLOWED_TIME_OVERRUN_RATIO;
+            double limitMinutes = availableTimeMinutes * properties.maxOverrunRatio();
 
             if (estimatedTimeMinutes <= limitMinutes) {
                 timeViableCandidates.add(routeCandidateSelectionService.candidate(candidate, estimatedTimeMinutes, availableTimeMinutes));
@@ -125,7 +141,7 @@ public class RouteCandidateGenerator {
                                 ? "Too similar to a selected generated candidate"
                                 : CANDIDATE_LIMIT_DISCARD_REASON,
                         round(candidate.estimatedTimeMinutes()),
-                        round(availableTimeMinutes * MAX_ALLOWED_TIME_OVERRUN_RATIO)
+                        round(availableTimeMinutes * properties.maxOverrunRatio())
                 ))
                 .forEach(discardedCandidates::add);
         LOGGER.info("Recommendation diagnostics: returnedGeneratedCandidatesAfterLimit={}", limitedRoutes.size());
@@ -161,7 +177,7 @@ public class RouteCandidateGenerator {
 
             FlightRoute route = multiWaypointRoute(departureAirport, enrichedWaypoints, "generated-corridor-");
             if (coherentRoute(departureAirport, enrichedWaypoints)
-                    && estimatedTimeMinutes(route, cruiseSpeedKmh) <= availableTimeMinutes * MAX_ALLOWED_TIME_OVERRUN_RATIO) {
+                    && estimatedTimeMinutes(route, cruiseSpeedKmh) <= availableTimeMinutes * properties.maxOverrunRatio()) {
                 routes.add(route);
             }
 
@@ -290,7 +306,7 @@ public class RouteCandidateGenerator {
         }
 
         return routes.stream()
-                .filter(route -> route.estimatedTimeMinutes() <= availableTimeMinutes * MAX_ALLOWED_TIME_OVERRUN_RATIO)
+                .filter(route -> route.estimatedTimeMinutes() <= availableTimeMinutes * properties.maxOverrunRatio())
                 .sorted(routeComparator(preference, availableTimeMinutes))
                 .limit(MAX_EXTENDED_WAYPOINT_CANDIDATES)
                 .map(TimedRouteCandidate::route)
@@ -614,7 +630,7 @@ public class RouteCandidateGenerator {
 
 
     private boolean fitsAvailableTime(FlightRoute route, double availableTimeMinutes, double cruiseSpeedKmh) {
-        return estimatedTimeMinutes(route, cruiseSpeedKmh) <= availableTimeMinutes * MAX_ALLOWED_TIME_OVERRUN_RATIO;
+        return estimatedTimeMinutes(route, cruiseSpeedKmh) <= availableTimeMinutes * properties.maxOverrunRatio();
     }
 
     private double distanceFromDepartureAirport(Airport departureAirport, VisualWaypoint waypoint) {
@@ -656,7 +672,7 @@ public class RouteCandidateGenerator {
             return DurationBand.LONG;
         }
 
-        if (usageRatio > 1.0 && usageRatio <= MAX_ALLOWED_TIME_OVERRUN_RATIO) {
+        if (usageRatio > 1.0 && usageRatio <= properties.maxOverrunRatio()) {
             return DurationBand.EXTENDED;
         }
 
@@ -761,7 +777,7 @@ public class RouteCandidateGenerator {
             return Double.MAX_VALUE;
         }
 
-        return Math.abs(candidate.estimatedTimeMinutes() / availableTimeMinutes - TARGET_DURATION_RATIO);
+        return Math.abs(candidate.estimatedTimeMinutes() / availableTimeMinutes - properties.targetDurationRatio());
     }
 
     private enum DurationBand {

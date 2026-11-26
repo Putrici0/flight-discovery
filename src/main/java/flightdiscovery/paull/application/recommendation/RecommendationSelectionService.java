@@ -1,5 +1,9 @@
 package flightdiscovery.paull.application.recommendation;
 
+
+
+import org.springframework.beans.factory.annotation.Autowired;
+import flightdiscovery.paull.config.RecommendationEngineProperties;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -16,14 +20,24 @@ import flightdiscovery.paull.domain.model.FlightRoute;
 @Service
 public class RecommendationSelectionService {
 
-    private static final int MAX_RECOMMENDATIONS = 5;
     private static final double HIGH_SHORT_ROUTE_SCORE = 85.0;
     private static final int MAX_RECOMMENDED_ROUTES_PER_WAYPOINT = 2;
 
     private final RouteSimilarityService routeSimilarityService;
 
-    public RecommendationSelectionService(RouteSimilarityService routeSimilarityService) {
+    private final RecommendationEngineProperties properties;
+
+    @Autowired
+    public RecommendationSelectionService(
+            RouteSimilarityService routeSimilarityService,
+            RecommendationEngineProperties properties
+    ) {
         this.routeSimilarityService = routeSimilarityService;
+        this.properties = properties;
+    }
+
+    public RecommendationSelectionService(RouteSimilarityService routeSimilarityService) {
+        this(routeSimilarityService, RecommendationEngineProperties.defaults());
     }
 
     public List<ScoredRoute> diverseRecommendations(List<ScoredRoute> scoredRoutes, String preference) {
@@ -55,16 +69,16 @@ public class RecommendationSelectionService {
                         || (routeDurationCategory(scoredRoute) == RouteDurationCategory.SHORT && isHighScoringShortRoute(scoredRoute))
                         || (shortPreference && routeDurationCategory(scoredRoute) == RouteDurationCategory.TOO_SHORT))
                 .toList();
-        addDiverseRoutes(preferredDurationRoutes, selectedRoutes, similarRoutes, waypointSignatures, waypointUsageCounts, true, true, true, MAX_RECOMMENDATIONS);
-        addDiverseRoutes(preferredDurationRoutes, selectedRoutes, similarRoutes, waypointSignatures, waypointUsageCounts, true, false, true, MAX_RECOMMENDATIONS);
-        addDiverseRoutes(preferredDurationRoutes, selectedRoutes, similarRoutes, waypointSignatures, waypointUsageCounts, false, false, true, MAX_RECOMMENDATIONS);
-        addDiverseRoutes(preferredDurationRoutes, selectedRoutes, similarRoutes, waypointSignatures, waypointUsageCounts, false, false, false, MAX_RECOMMENDATIONS);
+        addDiverseRoutes(preferredDurationRoutes, selectedRoutes, similarRoutes, waypointSignatures, waypointUsageCounts, true, true, true, properties.maxRecommendations());
+        addDiverseRoutes(preferredDurationRoutes, selectedRoutes, similarRoutes, waypointSignatures, waypointUsageCounts, true, false, true, properties.maxRecommendations());
+        addDiverseRoutes(preferredDurationRoutes, selectedRoutes, similarRoutes, waypointSignatures, waypointUsageCounts, false, false, true, properties.maxRecommendations());
+        addDiverseRoutes(preferredDurationRoutes, selectedRoutes, similarRoutes, waypointSignatures, waypointUsageCounts, false, false, false, properties.maxRecommendations());
 
         List<ScoredRoute> shortRoutes = primaryRoutes.stream()
                 .filter(scoredRoute -> routeDurationCategory(scoredRoute) == RouteDurationCategory.SHORT)
                 .toList();
-        addDiverseRoutes(shortRoutes, selectedRoutes, similarRoutes, waypointSignatures, waypointUsageCounts, false, false, true, MAX_RECOMMENDATIONS);
-        addDiverseRoutes(shortRoutes, selectedRoutes, similarRoutes, waypointSignatures, waypointUsageCounts, false, false, false, MAX_RECOMMENDATIONS);
+        addDiverseRoutes(shortRoutes, selectedRoutes, similarRoutes, waypointSignatures, waypointUsageCounts, false, false, true, properties.maxRecommendations());
+        addDiverseRoutes(shortRoutes, selectedRoutes, similarRoutes, waypointSignatures, waypointUsageCounts, false, false, false, properties.maxRecommendations());
 
         boolean hasNonTooShortAlternative = primaryRoutes.stream()
                 .anyMatch(scoredRoute -> routeDurationCategory(scoredRoute) != RouteDurationCategory.TOO_SHORT
@@ -73,16 +87,16 @@ public class RecommendationSelectionService {
             List<ScoredRoute> tooShortRoutes = primaryRoutes.stream()
                     .filter(scoredRoute -> routeDurationCategory(scoredRoute) == RouteDurationCategory.TOO_SHORT)
                     .toList();
-            addDiverseRoutes(tooShortRoutes, selectedRoutes, similarRoutes, waypointSignatures, waypointUsageCounts, false, false, true, MAX_RECOMMENDATIONS);
-            addDiverseRoutes(tooShortRoutes, selectedRoutes, similarRoutes, waypointSignatures, waypointUsageCounts, false, false, false, MAX_RECOMMENDATIONS);
+            addDiverseRoutes(tooShortRoutes, selectedRoutes, similarRoutes, waypointSignatures, waypointUsageCounts, false, false, true, properties.maxRecommendations());
+            addDiverseRoutes(tooShortRoutes, selectedRoutes, similarRoutes, waypointSignatures, waypointUsageCounts, false, false, false, properties.maxRecommendations());
         }
 
-        if (!isInterIslandPreference(preference) && selectedRoutes.size() < MAX_RECOMMENDATIONS) {
+        if (!isInterIslandPreference(preference) && selectedRoutes.size() < properties.maxRecommendations()) {
             List<ScoredRoute> interIslandRoutes = sortedRoutes.stream()
                     .filter(scoredRoute -> isInterIslandRoute(scoredRoute.route()))
                     .toList();
-            addDiverseRoutes(interIslandRoutes, selectedRoutes, similarRoutes, waypointSignatures, waypointUsageCounts, false, false, true, MAX_RECOMMENDATIONS);
-            addDiverseRoutes(interIslandRoutes, selectedRoutes, similarRoutes, waypointSignatures, waypointUsageCounts, false, false, false, MAX_RECOMMENDATIONS);
+            addDiverseRoutes(interIslandRoutes, selectedRoutes, similarRoutes, waypointSignatures, waypointUsageCounts, false, false, true, properties.maxRecommendations());
+            addDiverseRoutes(interIslandRoutes, selectedRoutes, similarRoutes, waypointSignatures, waypointUsageCounts, false, false, false, properties.maxRecommendations());
         }
 
         List<ScoredRoute> rebalancedRoutes = rebalanceWaypointDiversity(selectedRoutes, sortedRoutes, similarRoutes);
@@ -98,7 +112,7 @@ public class RecommendationSelectionService {
             List<ScoredRoute> sortedRoutes,
             List<ScoredRoute> similarRoutes
     ) {
-        if (selectedRoutes.size() < MAX_RECOMMENDATIONS) {
+        if (selectedRoutes.size() < properties.maxRecommendations()) {
             return selectedRoutes;
         }
 
@@ -106,7 +120,7 @@ public class RecommendationSelectionService {
         Set<String> waypointSignatures = new HashSet<>();
         Map<String, Integer> waypointUsageCounts = new HashMap<>();
         for (ScoredRoute candidate : sortedRoutes) {
-            if (rebalancedRoutes.size() >= MAX_RECOMMENDATIONS) {
+            if (rebalancedRoutes.size() >= properties.maxRecommendations()) {
                 return rebalancedRoutes;
             }
 
@@ -127,7 +141,7 @@ public class RecommendationSelectionService {
         }
 
         for (ScoredRoute candidate : selectedRoutes) {
-            if (rebalancedRoutes.size() >= MAX_RECOMMENDATIONS) {
+            if (rebalancedRoutes.size() >= properties.maxRecommendations()) {
                 return rebalancedRoutes;
             }
 
@@ -211,7 +225,7 @@ public class RecommendationSelectionService {
             int targetSize
     ) {
         for (ScoredRoute candidate : sortedRoutes) {
-            if (selectedRoutes.size() >= targetSize || selectedRoutes.size() >= MAX_RECOMMENDATIONS) {
+            if (selectedRoutes.size() >= targetSize || selectedRoutes.size() >= properties.maxRecommendations()) {
                 return;
             }
 

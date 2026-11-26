@@ -1,5 +1,9 @@
 package flightdiscovery.paull.domain.scoring;
 
+
+
+import org.springframework.beans.factory.annotation.Autowired;
+import flightdiscovery.paull.config.RecommendationEngineProperties;
 import org.springframework.stereotype.Service;
 
 import flightdiscovery.paull.domain.model.FlightRoute;
@@ -8,7 +12,18 @@ import flightdiscovery.paull.domain.model.RouteScore;
 @Service
 public class RouteScoringService {
 
-    private static final double MAX_COST_FOR_SCORE = 250.0;
+    private static final double NEUTRAL_VISUAL_ORIENTATION_SCORE = 70.0;
+
+    private final RecommendationEngineProperties properties;
+
+    @Autowired
+    public RouteScoringService(RecommendationEngineProperties properties) {
+        this.properties = properties;
+    }
+
+    public RouteScoringService() {
+        this(RecommendationEngineProperties.defaults());
+    }
 
     public RouteScore score(
             FlightRoute route,
@@ -18,28 +33,8 @@ public class RouteScoringService {
             String preference,
             double weatherScore
     ) {
-        double normalizedWeatherScore = clampScore(weatherScore);
-        double timeFitScore = timeFitScore(estimatedTimeMinutes, availableTimeMinutes, preference);
-        double preferenceScore = preferenceScore(route, preference);
-        double scenicScore = scenicScore(route);
-        double costScore = costScore(estimatedCost);
-        double totalScore = clampScore(normalizedWeatherScore * 0.25
-                + timeFitScore * 0.35
-                + scenicScore * 0.25
-                + preferenceScore * 0.10
-                + costScore * 0.05);
-        if (isInterIslandRoute(route) && !isInterIslandPreference(preference)) {
-            totalScore = clampScore(totalScore - 35.0);
-        }
-
-        return new RouteScore(
-                round(normalizedWeatherScore),
-                round(timeFitScore),
-                round(preferenceScore),
-                round(scenicScore),
-                round(costScore),
-                round(totalScore)
-        );
+        return score(route, estimatedTimeMinutes, availableTimeMinutes, estimatedCost, preference, weatherScore,
+                NEUTRAL_VISUAL_ORIENTATION_SCORE);
     }
 
     public RouteScore score(
@@ -57,14 +52,15 @@ public class RouteScoringService {
         double preferenceScore = preferenceScore(route, preference);
         double scenicScore = scenicScore(route);
         double costScore = costScore(estimatedCost);
-        double totalScore = clampScore(normalizedWeatherScore * 0.23
-                + timeFitScore * 0.30
-                + scenicScore * 0.22
-                + normalizedVisualOrientationScore * 0.12
-                + preferenceScore * 0.08
-                + costScore * 0.05);
+        RecommendationEngineProperties.Weights weights = properties.weights();
+        double totalScore = clampScore(normalizedWeatherScore * weights.weather()
+                + timeFitScore * weights.timeFit()
+                + scenicScore * weights.scenic()
+                + normalizedVisualOrientationScore * weights.visualOrientation()
+                + preferenceScore * weights.preference()
+                + costScore * weights.cost());
         if (isInterIslandRoute(route) && !isInterIslandPreference(preference)) {
-            totalScore = clampScore(totalScore - 35.0);
+            totalScore = clampScore(totalScore - properties.interIslandPenalty());
         }
 
         return new RouteScore(
@@ -88,13 +84,13 @@ public class RouteScoringService {
         }
 
         double usageRatio = estimatedTimeMinutes / availableTimeMinutes;
-        double targetDurationMinutes = availableTimeMinutes * 0.85;
+        double targetDurationMinutes = availableTimeMinutes * properties.targetDurationRatio();
 
         if (usageRatio <= 0.0) {
             return 0.0;
         }
 
-        if (usageRatio > 1.25) {
+        if (usageRatio > properties.maxOverrunRatio()) {
             return 0.0;
         }
 
@@ -127,7 +123,7 @@ public class RouteScoringService {
             return 100.0;
         }
 
-        return clampScore(100.0 - estimatedCost / MAX_COST_FOR_SCORE * 100.0);
+        return clampScore(100.0 - estimatedCost / properties.maxCostForScore() * 100.0);
     }
 
     public double scenicScore(FlightRoute route) {

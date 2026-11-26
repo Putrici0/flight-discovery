@@ -27,7 +27,8 @@ class RouteScoringServiceTest {
         assertEquals(100.0, score.preferenceScore(), 0.01);
         assertEquals(80.0, score.scenicScore(), 0.01);
         assertEquals(60.0, score.costScore(), 0.01);
-        assertEquals(84.5, score.totalScore(), 0.01);
+        assertEquals(70.0, score.visualOrientationScore(), 0.01);
+        assertEquals(82.4, score.totalScore(), 0.01);
     }
 
     @Test
