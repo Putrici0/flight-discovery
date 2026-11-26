@@ -1,5 +1,6 @@
 package flightdiscovery.paull.api.recommendation;
 
+import java.time.Clock;
 import java.time.LocalDateTime;
 
 import jakarta.validation.constraints.DecimalMin;
@@ -7,6 +8,8 @@ import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
+
+import flightdiscovery.paull.domain.sun.SolarPositionService;
 
 public record RecommendationRequest(
         @NotBlank(message = "departureAirport is required")
@@ -99,11 +102,32 @@ public record RecommendationRequest(
     }
 
     public String effectivePlannedDepartureDateTime() {
+        return effectivePlannedDepartureDateTime(Clock.system(SolarPositionService.DEFAULT_ZONE));
+    }
+
+    /** Fecha y hora de salida indicada o, si falta, la hora actual del reloj dado (sin segundos). */
+    public String effectivePlannedDepartureDateTime(Clock clock) {
         if (plannedDepartureDateTime == null || plannedDepartureDateTime.isBlank()) {
-            return LocalDateTime.now().withSecond(0).withNano(0).toString();
+            return LocalDateTime.now(clock).withSecond(0).withNano(0).toString();
         }
 
         return plannedDepartureDateTime;
+    }
+
+    /** Copia de la peticion con la fecha y hora de salida fijada. */
+    public RecommendationRequest withPlannedDepartureDateTime(String value) {
+        return new RecommendationRequest(
+                departureAirport,
+                availableFlightTimeMinutes,
+                aircraftId,
+                cruiseSpeedKmh,
+                fuelBurnLitersPerHour,
+                fuelPricePerLiter,
+                preference,
+                safetyMarginPercent,
+                value,
+                weatherProvider
+        );
     }
 
     public String requestedWeatherProvider() {

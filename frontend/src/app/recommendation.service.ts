@@ -206,7 +206,22 @@ export interface SightseeingManeuver {
 export interface RecommendationResponse {
   recommendations: RecommendedRoute[];
   warnings: string[];
+  daylight?: DaylightInfo;
   debugInfo?: RecommendationDebugInfo;
+}
+
+/** Ventana de luz diurna del dia de la salida (horas locales yyyy-MM-ddTHH:mm). */
+export interface DaylightInfo {
+  civilDawn?: string;
+  sunrise?: string;
+  sunset?: string;
+  civilDusk?: string;
+  latestLandingTime?: string;
+  landingMarginMinutes: number;
+  usefulTimeBeforeLimitMinutes: number;
+  usefulTimeAfterLimitMinutes: number;
+  limitApplied: boolean;
+  departureBeforeDawn: boolean;
 }
 
 export interface RecommendationDebugInfo {

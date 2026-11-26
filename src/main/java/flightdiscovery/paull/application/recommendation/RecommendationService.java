@@ -1,16 +1,20 @@
 package flightdiscovery.paull.application.recommendation;
 
+import java.time.Clock;
 import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Stream;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
+import flightdiscovery.paull.api.recommendation.DaylightResponse;
 import flightdiscovery.paull.api.recommendation.RecommendationCandidateDebug;
 import flightdiscovery.paull.api.recommendation.RecommendationDebugInfo;
 import flightdiscovery.paull.api.recommendation.RecommendationDevelopmentDebugResponse;
@@ -26,17 +30,19 @@ import flightdiscovery.paull.domain.model.AirportFuelPrice;
 import flightdiscovery.paull.domain.model.FlightRoute;
 import flightdiscovery.paull.domain.model.FuelPrice;
 import flightdiscovery.paull.domain.model.FuelPriceSource;
-import flightdiscovery.paull.domain.model.RouteScore;
-import flightdiscovery.paull.domain.model.RouteOrientationAnalysis;
 import flightdiscovery.paull.domain.model.RouteAviationWeatherSummary;
+import flightdiscovery.paull.domain.model.RouteOrientationAnalysis;
+import flightdiscovery.paull.domain.model.RouteScore;
 import flightdiscovery.paull.domain.model.RouteWeatherSummary;
-import flightdiscovery.paull.domain.model.WeatherData;
 import flightdiscovery.paull.domain.model.Waypoint;
+import flightdiscovery.paull.domain.model.WeatherData;
 import flightdiscovery.paull.domain.repository.MockAircraftRepository;
 import flightdiscovery.paull.domain.repository.MockAirportRepository;
 import flightdiscovery.paull.domain.repository.MockFuelPriceRepository;
 import flightdiscovery.paull.domain.repository.MockRouteRepository;
 import flightdiscovery.paull.domain.scoring.RouteScoringService;
+import flightdiscovery.paull.domain.sun.DaylightService.DaylightLimit;
+import flightdiscovery.paull.domain.sun.SolarPositionService;
 import flightdiscovery.paull.domain.weather.MockWeatherService;
 import flightdiscovery.paull.domain.weather.OpenMeteoWeatherService;
 import flightdiscovery.paull.domain.weather.WeatherService;
@@ -50,6 +56,8 @@ public class RecommendationService {
     private static final double HIGH_COST_THRESHOLD_EUR = 150.0;
     private static final double SIGHTSEEING_TARGET_USEFUL_TIME_RATIO = 0.85;
     private static final String TIME_DISCARD_REASON = "Estimated route time exceeds useful available time plus 25% tolerance";
+    private static final String DAYLIGHT_DISCARD_REASON = "Estimated landing is after the daylight limit (end of civil twilight minus margin)";
+    private static final DateTimeFormatter LOCAL_TIME_FORMAT = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm");
     private static final String FINAL_SELECTION_DISCARD_REASON = "Not selected after score and diversity recommendation limit";
 
     private final MockRouteRepository routeRepository;
@@ -66,6 +74,7 @@ public class RecommendationService {
     private final RouteWeatherSummaryService routeWeatherSummaryService;
     private final RouteAviationWeatherService routeAviationWeatherService;
     private final WeatherService weatherService;
+    private final Clock clock;
 
     public RecommendationService(
             MockRouteRepository routeRepository,
@@ -83,6 +92,31 @@ public class RecommendationService {
             RouteAviationWeatherService routeAviationWeatherService,
             WeatherService weatherService
     ) {
+        this(routeRepository, airportRepository, aircraftRepository, fuelPriceRepository, routeCalculationService,
+                routeScoringService, routeCandidateGenerator, recommendationTimeService, recommendationSelectionService,
+                sightseeingService, sunExposureService, routeWeatherSummaryService, routeAviationWeatherService,
+                weatherService, Clock.system(SolarPositionService.DEFAULT_ZONE));
+    }
+
+    @Autowired
+    public RecommendationService(
+            MockRouteRepository routeRepository,
+            MockAirportRepository airportRepository,
+            MockAircraftRepository aircraftRepository,
+            MockFuelPriceRepository fuelPriceRepository,
+            RouteCalculationService routeCalculationService,
+            RouteScoringService routeScoringService,
+            RouteCandidateGenerator routeCandidateGenerator,
+            RecommendationTimeService recommendationTimeService,
+            RecommendationSelectionService recommendationSelectionService,
+            SightseeingService sightseeingService,
+            SunExposureService sunExposureService,
+            RouteWeatherSummaryService routeWeatherSummaryService,
+            RouteAviationWeatherService routeAviationWeatherService,
+            WeatherService weatherService,
+            Clock clock
+    ) {
+        this.clock = clock;
         this.routeRepository = routeRepository;
         this.airportRepository = airportRepository;
         this.aircraftRepository = aircraftRepository;
@@ -100,7 +134,7 @@ public class RecommendationService {
     }
 
     public RecommendationResponse recommend(RecommendationRequest request) {
-        RecommendationRun run = runRecommendation(request);
+        RecommendationRun run = runRecommendation(withResolvedDeparture(request));
         int scoredRoutesDiscardedByTime = run.scoredRoutes().size() - run.usefulTimeViableRoutes().size();
         RecommendationDebugInfo debugInfo = new RecommendationDebugInfo(
                 run.generationResult().generatedCandidateRoutes(),
@@ -110,14 +144,32 @@ public class RecommendationService {
                 aviationWeatherWarningCount(run.viableRecommendations())
         );
 
-        return new RecommendationResponse(run.viableRecommendations(), warnings(run.viableRecommendations()), debugInfo);
+        return new RecommendationResponse(
+                run.viableRecommendations(),
+                warnings(run.viableRecommendations(), run),
+                daylightResponse(run),
+                debugInfo
+        );
     }
 
-    public RecommendationDevelopmentDebugResponse debug(RecommendationRequest request) {
+    public RecommendationDevelopmentDebugResponse debug(RecommendationRequest originalRequest) {
+        RecommendationRequest request = withResolvedDeparture(originalRequest);
         RecommendationRun run = runRecommendation(request);
         List<RecommendationRouteDiscardDebug> discards = new ArrayList<>();
         discards.addAll(run.generationResult().discardedRoutes().stream()
                 .map(discard -> toDiscardDebug(discard, "GENERATED_TIME_FILTER"))
+                .toList());
+        discards.addAll(run.scoredRoutes().stream()
+                .filter(scoredRoute -> recommendationTimeService.isWithinAllowedTime(scoredRoute.recommendation(), run.usefulAvailableTimeMinutes()))
+                .filter(scoredRoute -> !recommendationTimeService.landsBeforeDaylightLimit(scoredRoute.recommendation(), run.daylightLimit()))
+                .map(scoredRoute -> new RecommendationRouteDiscardDebug(
+                        scoredRoute.route().id(),
+                        scoredRoute.route().name(),
+                        "DAYLIGHT_FILTER",
+                        DAYLIGHT_DISCARD_REASON,
+                        scoredRoute.recommendation().estimatedTimeMinutes(),
+                        round(run.daylightLimit().minutesUntilLatestLanding())
+                ))
                 .toList());
         discards.addAll(run.scoredRoutes().stream()
                 .filter(scoredRoute -> !recommendationTimeService.isWithinAllowedTime(scoredRoute.recommendation(), run.usefulAvailableTimeMinutes()))
@@ -190,16 +242,29 @@ public class RecommendationService {
         );
     }
 
+    /** Fija la hora de salida (la indicada o la actual en Canarias) para todo el calculo. */
+    private RecommendationRequest withResolvedDeparture(RecommendationRequest request) {
+        return request.withPlannedDepartureDateTime(request.effectivePlannedDepartureDateTime(clock));
+    }
+
     private RecommendationRun runRecommendation(RecommendationRequest request) {
         Aircraft aircraft = resolveAircraft(request);
         double cruiseSpeedKmh = resolveCruiseSpeed(request, aircraft);
         double fuelBurnLitersPerHour = resolveFuelBurn(request, aircraft);
-        double usefulAvailableTimeMinutes = recommendationTimeService.usefulAvailableTimeMinutes(
+        double usefulTimeBeforeDaylightMinutes = recommendationTimeService.usefulAvailableTimeMinutes(
                 request.availableFlightTimeMinutes(),
                 aircraft,
                 request.effectiveSafetyMarginPercent()
         );
         Airport departureAirport = resolveDepartureAirport(request.departureAirport());
+        DaylightLimit daylightLimit = recommendationTimeService.daylightLimit(
+                request.effectivePlannedDepartureDateTime(),
+                departureAirport
+        );
+        double usefulAvailableTimeMinutes = recommendationTimeService.daylightLimitedUsefulTimeMinutes(
+                usefulTimeBeforeDaylightMinutes,
+                daylightLimit
+        );
         FuelPrice fuelPrice = resolveFuelPrice(request, aircraft, departureAirport);
         WeatherService activeWeatherService = resolveWeatherService(request);
         List<FlightRoute> allPredefinedRoutes = routeRepository.findAll();
@@ -237,6 +302,7 @@ public class RecommendationService {
                 .toList();
         List<ScoredRoute> usefulTimeViableRoutes = scoredRoutes.stream()
                 .filter(scoredRoute -> recommendationTimeService.isWithinAllowedTime(scoredRoute.recommendation(), usefulAvailableTimeMinutes))
+                .filter(scoredRoute -> recommendationTimeService.landsBeforeDaylightLimit(scoredRoute.recommendation(), daylightLimit))
                 .toList();
         RecommendationSelectionResult selectionResult = recommendationSelectionService.selectDiverseRecommendations(usefulTimeViableRoutes, request.preference());
         List<ScoredRoute> viableScoredRoutes = selectionResult.selectedRoutes();
@@ -253,7 +319,9 @@ public class RecommendationService {
                 aircraft,
                 departureAirport,
                 fuelPrice,
+                usefulTimeBeforeDaylightMinutes,
                 usefulAvailableTimeMinutes,
+                daylightLimit,
                 generationResult,
                 scoredRoutes,
                 usefulTimeViableRoutes,
@@ -461,12 +529,50 @@ public class RecommendationService {
         return new Waypoint(airport.code(), airport.latitude(), airport.longitude());
     }
 
-    private List<String> warnings(List<RecommendedRouteResponse> recommendations) {
-        if (recommendations.size() >= MIN_RECOMMENDATIONS) {
-            return List.of();
+    private List<String> warnings(List<RecommendedRouteResponse> recommendations, RecommendationRun run) {
+        List<String> warnings = new ArrayList<>();
+        DaylightLimit limit = run.daylightLimit();
+        if (limit.departureBeforeDawn()) {
+            warnings.add("La salida prevista es anterior al crepusculo civil matutino ("
+                    + formatLocal(limit.window().civilDawn()) + "). No se recomiendan rutas nocturnas.");
+        } else if (isDaylightLimitApplied(run)) {
+            warnings.add("Tiempo util reducido a " + Math.round(run.usefulAvailableTimeMinutes())
+                    + " min para aterrizar antes de las " + formatClock(limit.latestLandingTime())
+                    + " (fin del crepusculo civil " + formatClock(limit.window().civilDusk())
+                    + " menos " + recommendationTimeService.daylightLandingMarginMinutes() + " min de margen).");
         }
+        if (recommendations.size() < MIN_RECOMMENDATIONS) {
+            warnings.add("Fewer than 3 candidate routes fit within the available flight time plus 25% tolerance.");
+        }
+        return warnings;
+    }
 
-        return List.of("Fewer than 3 candidate routes fit within the available flight time plus 25% tolerance.");
+    private boolean isDaylightLimitApplied(RecommendationRun run) {
+        return run.usefulAvailableTimeMinutes() < run.usefulTimeBeforeDaylightMinutes();
+    }
+
+    private DaylightResponse daylightResponse(RecommendationRun run) {
+        DaylightLimit limit = run.daylightLimit();
+        return new DaylightResponse(
+                formatLocal(limit.window().civilDawn()),
+                formatLocal(limit.window().sunrise()),
+                formatLocal(limit.window().sunset()),
+                formatLocal(limit.window().civilDusk()),
+                formatLocal(limit.latestLandingTime()),
+                recommendationTimeService.daylightLandingMarginMinutes(),
+                round(run.usefulTimeBeforeDaylightMinutes()),
+                round(run.usefulAvailableTimeMinutes()),
+                isDaylightLimitApplied(run),
+                limit.departureBeforeDawn()
+        );
+    }
+
+    private String formatLocal(LocalDateTime value) {
+        return value == null ? null : value.format(LOCAL_TIME_FORMAT);
+    }
+
+    private String formatClock(LocalDateTime value) {
+        return value == null ? "--:--" : value.format(DateTimeFormatter.ofPattern("HH:mm"));
     }
 
     private List<String> routeWarnings(
@@ -668,7 +774,9 @@ public class RecommendationService {
             Aircraft aircraft,
             Airport departureAirport,
             FuelPrice fuelPrice,
+            double usefulTimeBeforeDaylightMinutes,
             double usefulAvailableTimeMinutes,
+            DaylightLimit daylightLimit,
             RouteGenerationResult generationResult,
             List<ScoredRoute> scoredRoutes,
             List<ScoredRoute> usefulTimeViableRoutes,

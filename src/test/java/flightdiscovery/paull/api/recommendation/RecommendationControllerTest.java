@@ -54,7 +54,8 @@ class RecommendationControllerTest {
                   "cruiseSpeedKmh": 220,
                   "fuelBurnLitersPerHour": 35,
                   "fuelPricePerLiter": 2.3,
-                  "preference": "coast"
+                  "preference": "coast",
+                  "plannedDepartureDateTime": "2026-08-25T10:00"
                 }
                 """;
 
@@ -132,7 +133,8 @@ class RecommendationControllerTest {
                   "cruiseSpeedKmh": 226,
                   "fuelBurnLitersPerHour": 34,
                   "fuelPricePerLiter": 2.3,
-                  "preference": "coast"
+                  "preference": "coast",
+                  "plannedDepartureDateTime": "2026-08-25T10:00"
                 }
                 """;
 
@@ -153,7 +155,8 @@ class RecommendationControllerTest {
                   "aircraftId": "cessna-172",
                   "cruiseSpeedKmh": 226,
                   "fuelBurnLitersPerHour": 34,
-                  "preference": "coast"
+                  "preference": "coast",
+                  "plannedDepartureDateTime": "2026-08-25T10:00"
                 }
                 """;
 

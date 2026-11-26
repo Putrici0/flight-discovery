@@ -237,6 +237,19 @@
 
         <p class="error" *ngIf="errorMessage">{{ errorMessage }}</p>
 
+        <div class="daylight-info" *ngIf="daylight">
+          <span>Orto {{ clockTime(daylight.sunrise) }}</span>
+          <span>Ocaso {{ clockTime(daylight.sunset) }}</span>
+          <span>Fin crepusculo civil {{ clockTime(daylight.civilDusk) }}</span>
+          <span [class.daylight-limit]="daylight.limitApplied">
+            Aterrizaje antes de {{ clockTime(daylight.latestLandingTime) }}
+          </span>
+        </div>
+
+        <ul class="response-warnings" *ngIf="responseWarnings.length">
+          <li *ngFor="let warning of responseWarnings">{{ warning }}</li>
+        </ul>
+
         <section class="selected-detail" *ngIf="selectedRoute() as route">
           <header class="detail-header">
             <div>

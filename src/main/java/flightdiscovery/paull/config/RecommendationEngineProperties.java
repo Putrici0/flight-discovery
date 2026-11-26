@@ -17,6 +17,8 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  * @param interIslandPenalty   puntos restados a rutas interinsulares no solicitadas
  * @param maxCostForScore      coste en euros con el que costScore llega a 0
  * @param weights              pesos de cada componente del totalScore (deben sumar 1)
+ * @param daylightLandingMarginMinutes minutos de margen antes del fin del crepusculo civil
+ *                             para la hora maxima orientativa de aterrizaje
  */
 @ConfigurationProperties(prefix = "flight-discovery.engine")
 public record RecommendationEngineProperties(
@@ -25,7 +27,8 @@ public record RecommendationEngineProperties(
         @DefaultValue("5") int maxRecommendations,
         @DefaultValue("35") double interIslandPenalty,
         @DefaultValue("250") double maxCostForScore,
-        @DefaultValue Weights weights
+        @DefaultValue Weights weights,
+        @DefaultValue("15") int daylightLandingMarginMinutes
 ) {
 
     private static final double WEIGHT_SUM_TOLERANCE = 0.001;
@@ -43,6 +46,9 @@ public record RecommendationEngineProperties(
         if (maxCostForScore <= 0.0) {
             throw new IllegalArgumentException("flight-discovery.engine.max-cost-for-score must be > 0");
         }
+        if (daylightLandingMarginMinutes < 0) {
+            throw new IllegalArgumentException("flight-discovery.engine.daylight-landing-margin-minutes must be >= 0");
+        }
         if (weights == null) {
             weights = Weights.defaults();
         }
@@ -54,7 +60,7 @@ public record RecommendationEngineProperties(
 
     /** Valores por defecto, identicos a los de application.properties. Util en tests. */
     public static RecommendationEngineProperties defaults() {
-        return new RecommendationEngineProperties(1.25, 0.85, 5, 35.0, 250.0, Weights.defaults());
+        return new RecommendationEngineProperties(1.25, 0.85, 5, 35.0, 250.0, Weights.defaults(), 15);
     }
 
     public record Weights(

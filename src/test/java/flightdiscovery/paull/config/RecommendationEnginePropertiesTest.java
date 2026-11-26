@@ -21,20 +21,20 @@ class RecommendationEnginePropertiesTest {
                 new RecommendationEngineProperties.Weights(0.5, 0.5, 0.5, 0.0, 0.0, 0.0);
 
         assertThrows(IllegalArgumentException.class,
-                () -> new RecommendationEngineProperties(1.25, 0.85, 5, 35.0, 250.0, weights));
+                () -> new RecommendationEngineProperties(1.25, 0.85, 5, 35.0, 250.0, weights, 15));
     }
 
     @Test
     void rejectsOverrunRatioBelowOne() {
         assertThrows(IllegalArgumentException.class,
                 () -> new RecommendationEngineProperties(0.9, 0.85, 5, 35.0, 250.0,
-                        RecommendationEngineProperties.Weights.defaults()));
+                        RecommendationEngineProperties.Weights.defaults(), 15));
     }
 
     @Test
     void scoringUsesConfiguredTimeLimit() {
         RecommendationEngineProperties strict = new RecommendationEngineProperties(
-                1.0, 0.85, 5, 35.0, 250.0, RecommendationEngineProperties.Weights.defaults());
+                1.0, 0.85, 5, 35.0, 250.0, RecommendationEngineProperties.Weights.defaults(), 15);
 
         assertEquals(0.0, new RouteScoringService(strict).timeFitScore(110.0, 100.0), 0.01);
         assertTrue(new RouteScoringService().timeFitScore(110.0, 100.0) > 0.0);

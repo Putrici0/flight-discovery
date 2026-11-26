@@ -1,5 +1,7 @@
 package flightdiscovery.paull.application.recommendation;
 
+import java.time.LocalDateTime;
+
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
@@ -7,6 +9,10 @@ import flightdiscovery.paull.api.recommendation.RecommendedRouteResponse;
 import flightdiscovery.paull.api.recommendation.RouteDurationCategory;
 import flightdiscovery.paull.config.RecommendationEngineProperties;
 import flightdiscovery.paull.domain.model.Aircraft;
+import flightdiscovery.paull.domain.model.Airport;
+import flightdiscovery.paull.domain.sun.DaylightService.DaylightLimit;
+import flightdiscovery.paull.domain.sun.DaylightService;
+import flightdiscovery.paull.domain.sun.SolarPositionService;
 
 @Service
 public class RecommendationTimeService {
@@ -14,14 +20,46 @@ public class RecommendationTimeService {
     private static final double LOW_TIME_MARGIN_RATIO = 0.90;
 
     private final RecommendationEngineProperties properties;
+    private final DaylightService daylightService;
 
     @Autowired
-    public RecommendationTimeService(RecommendationEngineProperties properties) {
+    public RecommendationTimeService(RecommendationEngineProperties properties, DaylightService daylightService) {
         this.properties = properties;
+        this.daylightService = daylightService;
+    }
+
+    public RecommendationTimeService(RecommendationEngineProperties properties) {
+        this(properties, new DaylightService());
     }
 
     public RecommendationTimeService() {
         this(RecommendationEngineProperties.defaults());
+    }
+
+    /** Limite de luz diurna para una salida (hora local de Canarias) desde un aeropuerto. */
+    public DaylightLimit daylightLimit(String plannedDepartureDateTime, Airport departureAirport) {
+        LocalDateTime departure = SolarPositionService.parseLocalDateTime(plannedDepartureDateTime);
+        return daylightService.limitFor(
+                departure,
+                SolarPositionService.DEFAULT_ZONE,
+                departureAirport.latitude(),
+                departureAirport.longitude(),
+                properties.daylightLandingMarginMinutes()
+        );
+    }
+
+    /** Tiempo util recortado para que el aterrizaje estimado quede dentro del limite de luz. */
+    public double daylightLimitedUsefulTimeMinutes(double usefulAvailableTimeMinutes, DaylightLimit limit) {
+        return Math.min(usefulAvailableTimeMinutes, limit.minutesUntilLatestLanding());
+    }
+
+    public int daylightLandingMarginMinutes() {
+        return properties.daylightLandingMarginMinutes();
+    }
+
+    /** La ruta aterriza antes del limite de luz diurna. */
+    public boolean landsBeforeDaylightLimit(RecommendedRouteResponse recommendation, DaylightLimit limit) {
+        return recommendation.estimatedTimeMinutes() <= limit.minutesUntilLatestLanding();
     }
 
     public double usefulAvailableTimeMinutes(int availableFlightTimeMinutes, Aircraft aircraft, int safetyMarginPercent) {

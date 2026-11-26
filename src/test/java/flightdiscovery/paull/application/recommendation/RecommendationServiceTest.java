@@ -1,13 +1,15 @@
 package flightdiscovery.paull.application.recommendation;
 
-import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
 
+import java.time.Clock;
+import java.time.Instant;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
@@ -27,11 +29,15 @@ import flightdiscovery.paull.domain.repository.MockFuelPriceRepository;
 import flightdiscovery.paull.domain.repository.MockRouteRepository;
 import flightdiscovery.paull.domain.repository.MockWaypointRepository;
 import flightdiscovery.paull.domain.scoring.RouteScoringService;
+import flightdiscovery.paull.domain.sun.SolarPositionService;
 import flightdiscovery.paull.domain.weather.MockWeatherService;
 
 class RecommendationServiceTest {
 
     private static final int CESSNA_RECOMMENDED_RESERVE_MINUTES = 45;
+    /** Hora fija de dia (10:00 hora de Canarias) para que los tests no dependan del reloj. */
+    private static final Clock FIXED_DAYTIME_CLOCK = Clock.fixed(
+            Instant.parse("2026-08-25T09:00:00Z"), SolarPositionService.DEFAULT_ZONE);
     private final RouteCalculationService routeCalculationService = new RouteCalculationService();
     private final RecommendationTimeService recommendationTimeService = new RecommendationTimeService();
     private final SunExposureService sunExposureService = new SunExposureService();
@@ -56,7 +62,8 @@ class RecommendationServiceTest {
             sunExposureService,
             new RouteWeatherSummaryService(),
             routeAviationWeatherService,
-            new MockWeatherService()
+            new MockWeatherService(),
+            FIXED_DAYTIME_CLOCK
     );
 
     @Test
@@ -722,6 +729,35 @@ class RecommendationServiceTest {
                 preference,
                 safetyMarginPercent
         );
+    }
+
+    @Test
+    void lateAfternoonDepartureLimitsRoutesToDaylight() {
+        var response = recommendationService.recommend(requestWithPlannedDepartureDateTime("2026-11-27T17:30"));
+
+        assertTrue(response.daylight().limitApplied());
+        assertTrue(response.daylight().usefulTimeAfterLimitMinutes() < response.daylight().usefulTimeBeforeLimitMinutes());
+        assertTrue(response.warnings().stream().anyMatch(warning -> warning.contains("crepusculo civil")));
+        assertTrue(response.recommendations().stream()
+                .allMatch(route -> route.estimatedTimeMinutes() <= response.daylight().usefulTimeAfterLimitMinutes() + 0.01));
+    }
+
+    @Test
+    void nightDepartureReturnsNoRoutes() {
+        var response = recommendationService.recommend(requestWithPlannedDepartureDateTime("2026-11-27T05:30"));
+
+        assertTrue(response.daylight().departureBeforeDawn());
+        assertTrue(response.recommendations().isEmpty());
+        assertTrue(response.warnings().stream().anyMatch(warning -> warning.contains("crepusculo civil matutino")));
+    }
+
+    @Test
+    void middayDepartureIsNotLimitedByDaylight() {
+        var response = recommendationService.recommend(requestWithPlannedDepartureDateTime("2026-11-27T11:00"));
+
+        assertFalse(response.daylight().limitApplied());
+        assertNotNull(response.daylight().sunset());
+        assertFalse(response.recommendations().isEmpty());
     }
 
     private RecommendationRequest requestWithPlannedDepartureDateTime(String plannedDepartureDateTime) {

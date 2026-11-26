@@ -6,11 +6,12 @@ import { Subscription } from 'rxjs';
 import * as L from 'leaflet';
 
 import {
+  DaylightInfo,
   OpenMeteoForecastResponse,
   RainViewerFrame,
   RainViewerManifest,
-  RecommendationRequest,
   RecommendationDebugInfo,
+  RecommendationRequest,
   RecommendationService,
   RecommendedRoute,
   RouteType,
@@ -169,6 +170,8 @@ export class AppComponent implements AfterViewInit, OnDestroy {
 
   protected recommendations: RecommendedRoute[] = [];
   protected debugInfo?: RecommendationDebugInfo;
+  protected daylight?: DaylightInfo;
+  protected responseWarnings: string[] = [];
   protected readonly showDebugInfo = isDevMode();
   protected selectedRouteIndex = 0;
   protected isLoading = false;
@@ -254,6 +257,8 @@ export class AppComponent implements AfterViewInit, OnDestroy {
     this.errorMessage = '';
     this.recommendations = [];
     this.debugInfo = undefined;
+    this.daylight = undefined;
+    this.responseWarnings = [];
     this.selectedRouteIndex = 0;
     this.shouldFitMapOnNextRender = true;
     this.resetWeatherTimeline();
@@ -263,6 +268,8 @@ export class AppComponent implements AfterViewInit, OnDestroy {
       next: (response) => {
         this.recommendations = response.recommendations;
         this.debugInfo = response.debugInfo;
+        this.daylight = response.daylight;
+        this.responseWarnings = response.warnings ?? [];
         this.selectedRouteIndex = 0;
         this.shouldFitMapOnNextRender = true;
         this.resetWeatherTimeline();
@@ -277,6 +284,11 @@ export class AppComponent implements AfterViewInit, OnDestroy {
         this.renderMap();
       }
     });
+  }
+
+  /** Hora HH:mm de una fecha local yyyy-MM-ddTHH:mm. */
+  protected clockTime(localDateTime?: string): string {
+    return localDateTime?.split('T')[1]?.slice(0, 5) ?? '--:--';
   }
 
   protected selectRoute(index: number): void {

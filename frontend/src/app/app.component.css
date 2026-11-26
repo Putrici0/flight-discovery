@@ -1111,3 +1111,27 @@ dd {
     animation: none;
   }
 }
+
+.daylight-info {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  margin: 0 0 10px;
+  font-size: 0.85rem;
+  color: #475569;
+}
+
+.daylight-info .daylight-limit {
+  color: #b45309;
+  font-weight: 600;
+}
+
+.response-warnings {
+  margin: 0 0 12px;
+  padding: 8px 12px 8px 28px;
+  border: 1px solid #f5d0a9;
+  border-radius: 6px;
+  background: #fff7ed;
+  color: #9a3412;
+  font-size: 0.85rem;
+}
