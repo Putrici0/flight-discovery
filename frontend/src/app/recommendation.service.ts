@@ -246,6 +246,37 @@ export interface OpenMeteoForecastResponse {
   };
 }
 
+/** Precio de combustible conocido en un aeropuerto (GET /api/airports). */
+export interface CatalogFuelPrice {
+  fuelType: string;
+  pricePerLiter: number;
+  currency: string;
+  source: string;
+  lastUpdated?: string;
+  isMock: boolean;
+}
+
+/** Aeropuerto del catalogo (GET /api/airports). */
+export interface CatalogAirport {
+  code: string;
+  name: string;
+  latitude: number;
+  longitude: number;
+  island: string;
+  fuelPrices: CatalogFuelPrice[];
+}
+
+/** Perfil de aeronave del catalogo (GET /api/aircraft). */
+export interface CatalogAircraft {
+  id: string;
+  name: string;
+  cruiseSpeedKmh: number;
+  fuelBurnLitersPerHour: number;
+  fuelType: string;
+  maxEnduranceHours: number;
+  recommendedReserveMinutes: number;
+}
+
 export interface RainViewerManifest {
   host: string;
   generated: number;
@@ -263,6 +294,14 @@ export interface RainViewerFrame {
 @Injectable({ providedIn: 'root' })
 export class RecommendationService {
   constructor(private readonly http: HttpClient) {}
+
+  airports(): Observable<CatalogAirport[]> {
+    return this.http.get<CatalogAirport[]>('/api/airports');
+  }
+
+  aircraft(): Observable<CatalogAircraft[]> {
+    return this.http.get<CatalogAircraft[]>('/api/aircraft');
+  }
 
   recommend(request: RecommendationRequest): Observable<RecommendationResponse> {
     return this.http.post<RecommendationResponse>('/api/recommendations', request);

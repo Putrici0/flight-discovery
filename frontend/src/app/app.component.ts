@@ -1,11 +1,13 @@
-import { AfterViewInit, Component, OnDestroy, isDevMode } from '@angular/core';
+import { AfterViewInit, Component, OnDestroy, OnInit, isDevMode } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { CurrencyPipe, DecimalPipe, NgFor, NgIf } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Subscription } from 'rxjs';
+import { Subscription, forkJoin } from 'rxjs';
 import * as L from 'leaflet';
 
 import {
+  CatalogAircraft,
+  CatalogAirport,
   DaylightInfo,
   OpenMeteoForecastResponse,
   RainViewerFrame,
@@ -18,22 +20,7 @@ import {
   Waypoint
 } from './recommendation.service';
 
-interface AirportLocation {
-  code: string;
-  name: string;
-  latitude: number;
-  longitude: number;
-}
-
-interface AircraftOption {
-  id: string;
-  name: string;
-  cruiseSpeedKmh: number;
-  fuelBurnLitersPerHour: number;
-  fuelType: string;
-  maxEnduranceHours: number;
-  recommendedReserveMinutes: number;
-}
+type AirportLocation = Pick<CatalogAirport, 'code' | 'name' | 'latitude' | 'longitude'>;
 
 interface WeatherTimelinePoint {
   latitude: number;
@@ -68,66 +55,6 @@ interface MapLayerState {
   aircraft: boolean;
 }
 
-const MOCK_FUEL_PRICES: Record<string, number> = {
-  AVGAS_100LL: 2.85,
-  JET_A1: 1.95,
-  MOGAS: 1.75
-};
-
-const AIRPORT_OPTIONS: AirportLocation[] = [
-  {
-    code: 'GCLP',
-    name: 'Gran Canaria',
-    latitude: 27.9319,
-    longitude: -15.3866
-  },
-  {
-    code: 'GCTS',
-    name: 'Tenerife Sur',
-    latitude: 28.0445,
-    longitude: -16.5725
-  },
-  {
-    code: 'GCXO',
-    name: 'Tenerife Norte',
-    latitude: 28.4827,
-    longitude: -16.3415
-  }
-];
-
-const AIRPORTS: Record<string, AirportLocation> = Object.fromEntries(
-  AIRPORT_OPTIONS.map((airport) => [airport.code, airport])
-);
-
-const AIRCRAFT_OPTIONS: AircraftOption[] = [
-  {
-    id: 'cessna-172',
-    name: 'Cessna 172',
-    cruiseSpeedKmh: 226,
-    fuelBurnLitersPerHour: 34,
-    fuelType: 'AVGAS_100LL',
-    maxEnduranceHours: 4.4,
-    recommendedReserveMinutes: 45
-  },
-  {
-    id: 'piper-pa-28',
-    name: 'Piper PA-28',
-    cruiseSpeedKmh: 215,
-    fuelBurnLitersPerHour: 36,
-    fuelType: 'AVGAS_100LL',
-    maxEnduranceHours: 5.0,
-    recommendedReserveMinutes: 45
-  },
-  {
-    id: 'diamond-da40',
-    name: 'Diamond DA40',
-    cruiseSpeedKmh: 235,
-    fuelBurnLitersPerHour: 28,
-    fuelType: 'JET_A1',
-    maxEnduranceHours: 5.4,
-    recommendedReserveMinutes: 45
-  }
-];
 
 function currentLocalDateTimeValue(): string {
   const now = new Date();
@@ -143,22 +70,24 @@ function currentLocalDateTimeValue(): string {
   templateUrl: './app.component.html',
   styleUrl: './app.component.css'
 })
-export class AppComponent implements AfterViewInit, OnDestroy {
+export class AppComponent implements OnInit, AfterViewInit, OnDestroy {
   protected form: RecommendationRequest = {
     departureAirport: 'GCLP',
     availableFlightTimeMinutes: 75,
     aircraftId: 'cessna-172',
     cruiseSpeedKmh: 226,
     fuelBurnLitersPerHour: 34,
-    fuelPricePerLiter: MOCK_FUEL_PRICES['AVGAS_100LL'],
+    fuelPricePerLiter: null,
     preference: 'coast',
     safetyMarginPercent: 15,
     plannedDepartureDateTime: currentLocalDateTimeValue(),
     weatherProvider: 'open-meteo'
   };
 
-  protected readonly airports = AIRPORT_OPTIONS;
-  protected readonly aircraftOptions = AIRCRAFT_OPTIONS;
+  /** Catalogo cargado desde el backend (GET /api/airports y /api/aircraft). */
+  protected airports: CatalogAirport[] = [];
+  protected aircraftOptions: CatalogAircraft[] = [];
+  protected catalogError = '';
   protected readonly preferences = [
     { value: 'any', label: 'Cualquiera' },
     { value: 'coast', label: 'Costa' },
@@ -176,7 +105,7 @@ export class AppComponent implements AfterViewInit, OnDestroy {
   protected selectedRouteIndex = 0;
   protected isLoading = false;
   protected errorMessage = '';
-  protected fuelType = AIRCRAFT_OPTIONS[0].fuelType;
+  protected fuelType = '';
   protected mapLayers: MapLayerState = {
     route: true,
     weather: false,
@@ -230,6 +159,35 @@ export class AppComponent implements AfterViewInit, OnDestroy {
   });
 
   constructor(private readonly recommendationService: RecommendationService) {}
+
+  ngOnInit(): void {
+    this.loadCatalog();
+  }
+
+  /** Carga aeropuertos y aviones del backend y aplica los valores por defecto del avion elegido. */
+  private loadCatalog(): void {
+    this.catalogError = '';
+    forkJoin({
+      airports: this.recommendationService.airports(),
+      aircraft: this.recommendationService.aircraft()
+    }).subscribe({
+      next: ({ airports, aircraft }) => {
+        this.airports = airports;
+        this.aircraftOptions = aircraft;
+        if (!airports.some((airport) => airport.code === this.form.departureAirport) && airports.length) {
+          this.form.departureAirport = airports[0].code;
+        }
+        if (!aircraft.some((option) => option.id === this.form.aircraftId) && aircraft.length) {
+          this.form.aircraftId = aircraft[0].id;
+        }
+        this.applyAircraftDefaults();
+        this.renderMap();
+      },
+      error: () => {
+        this.catalogError = 'No se ha podido cargar el catalogo de aeropuertos y aviones. Comprueba que el backend esta en marcha y recarga la pagina.';
+      }
+    });
+  }
 
   ngAfterViewInit(): void {
     this.map = L.map('route-map', {
@@ -376,7 +334,7 @@ export class AppComponent implements AfterViewInit, OnDestroy {
     return this.recommendations[this.selectedRouteIndex];
   }
 
-  protected selectedAircraft(): AircraftOption | undefined {
+  protected selectedAircraft(): CatalogAircraft | undefined {
     return this.aircraftOptions.find((option) => option.id === this.form.aircraftId);
   }
 
@@ -506,8 +464,27 @@ export class AppComponent implements AfterViewInit, OnDestroy {
     this.form.cruiseSpeedKmh = aircraft.cruiseSpeedKmh;
     this.form.fuelBurnLitersPerHour = aircraft.fuelBurnLitersPerHour;
     this.fuelType = aircraft.fuelType;
-    this.form.fuelPricePerLiter = MOCK_FUEL_PRICES[aircraft.fuelType] ?? null;
+    this.form.fuelPricePerLiter = this.airportFuelPrice(aircraft.fuelType);
     this.fuelPriceEditedManually = false;
+  }
+
+  /** Al cambiar de aeropuerto se actualiza el precio de combustible si no se ha escrito a mano. */
+  protected onDepartureAirportChanged(): void {
+    if (!this.fuelPriceEditedManually && this.fuelType) {
+      this.form.fuelPricePerLiter = this.airportFuelPrice(this.fuelType);
+    }
+    this.renderMap();
+  }
+
+  /** Precio conocido del combustible en el aeropuerto de salida, o null si no hay dato. */
+  private airportFuelPrice(fuelType: string): number | null {
+    return this.selectedDepartureAirport()?.fuelPrices
+      .find((price) => price.fuelType === fuelType)?.pricePerLiter ?? null;
+  }
+
+  private selectedDepartureAirport(): CatalogAirport | undefined {
+    const code = this.form.departureAirport.trim().toUpperCase();
+    return this.airports.find((airport) => airport.code === code);
   }
 
   protected onFuelPriceChanged(value: number | null): void {
@@ -584,7 +561,7 @@ export class AppComponent implements AfterViewInit, OnDestroy {
   }
 
   private departureAirport(): AirportLocation | undefined {
-    return AIRPORTS[this.form.departureAirport.trim().toUpperCase()];
+    return this.selectedDepartureAirport();
   }
 
   private routePoints(route: RecommendedRoute, departureAirport: AirportLocation): L.LatLngExpression[] {

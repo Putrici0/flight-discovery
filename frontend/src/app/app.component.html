@@ -12,6 +12,7 @@
         <select
           name="departureAirport"
           [(ngModel)]="form.departureAirport"
+          (ngModelChange)="onDepartureAirportChanged()"
           required
         >
           <option *ngFor="let airport of airports" [value]="airport.code">
@@ -236,6 +237,7 @@
         </p>
 
         <p class="error" *ngIf="errorMessage">{{ errorMessage }}</p>
+        <p class="error" *ngIf="catalogError">{{ catalogError }}</p>
 
         <div class="daylight-info" *ngIf="daylight">
           <span>Orto {{ clockTime(daylight.sunrise) }}</span>
