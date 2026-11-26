@@ -140,4 +140,51 @@ class AviationWeatherClientTest {
         assertThrows(AviationWeatherException.class, () -> client.latestMetar("GCLP"));
         server.verify();
     }
+
+    @Test
+    void parsesRealApiFormatWhichIsATopLevelArray() {
+        RestClient.Builder restClientBuilder = RestClient.builder().baseUrl(AviationWeatherClient.BASE_URL);
+        MockRestServiceServer server = MockRestServiceServer.bindTo(restClientBuilder).build();
+        AviationWeatherClient client = new AviationWeatherClient(restClientBuilder.build(), CLOCK);
+        // Formato real de https://aviationweather.gov/api/data/metar?format=json (lista JSON).
+        server.expect(requestTo(containsString("/api/data/metar")))
+                .andRespond(withSuccess("""
+                        [{"icaoId":"GCLP","receiptTime":"2026-09-27T11:34:15.920Z","obsTime":1790508600,
+                          "wdir":20,"wspd":17,"visib":"6+","altim":1020,"fltCat":"VFR",
+                          "rawOb":"METAR GCLP 271130Z 02017KT 9999 FEW035 23/13 Q1020 NOSIG"}]
+                        """, MediaType.APPLICATION_JSON));
+
+        var metar = client.latestMetar("GCLP").orElseThrow();
+
+        assertEquals("GCLP", metar.airportCode());
+        assertEquals(17, metar.windSpeedKt());
+        assertTrue(metar.rawText().startsWith("METAR GCLP"));
+        server.verify();
+    }
+
+    @Test
+    void emptyArrayMeansNoReport() {
+        RestClient.Builder restClientBuilder = RestClient.builder().baseUrl(AviationWeatherClient.BASE_URL);
+        MockRestServiceServer server = MockRestServiceServer.bindTo(restClientBuilder).build();
+        AviationWeatherClient client = new AviationWeatherClient(restClientBuilder.build(), CLOCK);
+        server.expect(requestTo(containsString("/api/data/taf")))
+                .andRespond(withSuccess("[]", MediaType.APPLICATION_JSON));
+
+        assertTrue(client.latestTaf("GCGM").isEmpty());
+        server.verify();
+    }
+
+    @Test
+    void failuresAreCachedBrieflySoEachRouteDoesNotRetry() {
+        RestClient.Builder restClientBuilder = RestClient.builder().baseUrl(AviationWeatherClient.BASE_URL);
+        MockRestServiceServer server = MockRestServiceServer.bindTo(restClientBuilder).build();
+        AviationWeatherClient client = new AviationWeatherClient(restClientBuilder.build(), CLOCK);
+        // Una sola peticion esperada: la segunda llamada debe responder desde la cache de fallos.
+        server.expect(requestTo(containsString("/api/data/metar")))
+                .andRespond(withServerError());
+
+        assertThrows(AviationWeatherException.class, () -> client.latestMetar("GCLP"));
+        assertThrows(AviationWeatherException.class, () -> client.latestMetar("GCLP"));
+        server.verify();
+    }
 }
