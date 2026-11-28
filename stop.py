@@ -2,9 +2,10 @@
 
 Uso:
     python stop.py                # para los procesos lanzados por start.py
-    python stop.py --force-ports  # ademas libera los puertos 8080 y 4200 aunque
-                                  # no los haya arrancado start.py (cuidado: cierra
-                                  # cualquier programa que este usando esos puertos)
+    python stop.py --force-ports  # ademas libera el puerto 8080 y el del frontend
+                                  # (4200 o el que usara start.py) aunque no los haya
+                                  # arrancado start.py (cuidado: cierra cualquier
+                                  # programa que este usando esos puertos)
 
 Funciona en Windows, macOS y Linux, y desde cualquier IDE (boton "Run").
 Solo usa la libreria estandar de Python 3.8+.
@@ -97,24 +98,27 @@ def pids_listening_on(port: int) -> set[int]:
     return pids
 
 
-def wait_ports_free(timeout_s: int = 20) -> list[int]:
+def wait_ports_free(ports, timeout_s: int = 20) -> list[int]:
     end = time.time() + timeout_s
-    busy = [p for p in PORTS if port_in_use(p)]
+    busy = [p for p in ports if port_in_use(p)]
     while busy and time.time() < end:
         time.sleep(1)
-        busy = [p for p in PORTS if port_in_use(p)]
+        busy = [p for p in ports if port_in_use(p)]
     return busy
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Detiene backend y frontend de Flight Discovery.")
     parser.add_argument("--force-ports", action="store_true",
-                        help="Cierra cualquier proceso que escuche en los puertos 8080 y 4200.")
+                        help="Cierra cualquier proceso que escuche en el puerto 8080 y en el del frontend.")
     args = parser.parse_args()
 
     stopped_any = False
+    # Solo se vigilan los puertos que uso start.py: otro proyecto puede estar en 4200.
+    ports = [8080]
     if STATE_FILE.exists():
         state = json.loads(STATE_FILE.read_text(encoding="utf-8"))
+        ports = sorted({proc["port"] for proc in state.get("processes", []) if proc.get("port")}) or ports
         for proc in state.get("processes", []):
             pid, name = proc["pid"], proc["name"]
             if pid_alive(pid):
@@ -128,13 +132,15 @@ def main() -> None:
         info("No hay registro de procesos arrancados con start.py.")
 
     if args.force_ports:
-        for port in PORTS:
+        if len(ports) == 1:
+            ports = list(PORTS)
+        for port in ports:
             for pid in pids_listening_on(port):
                 info(f"Cerrando el proceso {pid} que usa el puerto {port}...")
                 kill_tree(pid)
                 stopped_any = True
 
-    busy = wait_ports_free() if stopped_any else [p for p in PORTS if port_in_use(p)]
+    busy = wait_ports_free(ports) if stopped_any else [p for p in ports if port_in_use(p)]
     if busy:
         ports = ", ".join(str(p) for p in busy)
         info(f"Atencion: los puertos {ports} siguen ocupados. "

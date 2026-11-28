@@ -35,8 +35,9 @@ STATE_FILE = RUN_DIR / "processes.json"
 
 BACKEND_PORT = 8080
 FRONTEND_PORT = 4200
+# Si 4200 lo usa otro proyecto (otro ng serve, por ejemplo), se prueba el siguiente libre.
+FRONTEND_PORT_ATTEMPTS = 20
 BACKEND_HEALTH_URL = f"http://localhost:{BACKEND_PORT}/api/health"
-FRONTEND_URL = f"http://localhost:{FRONTEND_PORT}"
 BACKEND_TIMEOUT_S = 240
 FRONTEND_TIMEOUT_S = 300
 
@@ -148,6 +149,20 @@ def wait_until_ready(name: str, url: str, process: subprocess.Popen, log_path: P
     return False
 
 
+def choose_frontend_port(requested: int | None) -> int:
+    """Puerto pedido, o 4200, o el siguiente libre si otro programa ya lo usa."""
+    if requested is not None:
+        if port_in_use(requested):
+            fail(f"El puerto {requested} (frontend) ya esta ocupado por otro programa.")
+        return requested
+    for port in range(FRONTEND_PORT, FRONTEND_PORT + FRONTEND_PORT_ATTEMPTS):
+        if not port_in_use(port):
+            if port != FRONTEND_PORT:
+                info(f"El puerto {FRONTEND_PORT} esta ocupado por otro programa; el frontend usara el {port}.")
+            return port
+    fail(f"No hay ningun puerto libre entre {FRONTEND_PORT} y {FRONTEND_PORT + FRONTEND_PORT_ATTEMPTS - 1}.")
+
+
 # --------------------------------------------------------------------------- principal
 
 def main() -> None:
@@ -155,6 +170,8 @@ def main() -> None:
     parser.add_argument("--weather", choices=["mock", "open-meteo"],
                         help="Proveedor meteorologico del backend (por defecto el de application.properties).")
     parser.add_argument("--no-browser", action="store_true", help="No abrir el navegador al terminar.")
+    parser.add_argument("--frontend-port", type=int,
+                        help=f"Puerto del frontend (por defecto {FRONTEND_PORT}, o el siguiente libre).")
     args = parser.parse_args()
 
     os.chdir(ROOT)
@@ -165,8 +182,9 @@ def main() -> None:
         state = json.loads(STATE_FILE.read_text(encoding="utf-8"))
         alive = [p for p in state.get("processes", []) if pid_alive(p["pid"])]
         if alive:
+            frontend_port = next((p["port"] for p in alive if p["name"] == "frontend"), FRONTEND_PORT)
             info("Flight Discovery ya esta en marcha. Ejecuta stop.py para pararlo.")
-            info(f"Frontend: {FRONTEND_URL}   Backend: {BACKEND_HEALTH_URL}")
+            info(f"Frontend: http://localhost:{frontend_port}   Backend: {BACKEND_HEALTH_URL}")
             return
         STATE_FILE.unlink()
 
@@ -180,10 +198,11 @@ def main() -> None:
     if not npm:
         fail("No se encuentra 'npm'. Instala Node.js 20+.")
 
-    for port, name in ((BACKEND_PORT, "backend"), (FRONTEND_PORT, "frontend")):
-        if port_in_use(port):
-            fail(f"El puerto {port} ({name}) ya esta ocupado por otro programa. "
-                 f"Cierralo o ejecuta 'python stop.py --force-ports'.")
+    if port_in_use(BACKEND_PORT):
+        fail(f"El puerto {BACKEND_PORT} (backend) ya esta ocupado por otro programa. "
+             f"Si es un Flight Discovery anterior, ejecuta 'python stop.py --force-ports'.")
+    frontend_port = choose_frontend_port(args.frontend_port)
+    frontend_url = f"http://localhost:{frontend_port}"
 
     # 3. Dependencias del frontend (solo la primera vez)
     if not (FRONTEND_DIR / "node_modules").is_dir():
@@ -206,20 +225,21 @@ def main() -> None:
     frontend_log = RUN_DIR / "frontend.log"
 
     backend = launch("backend", backend_cmd, ROOT, backend_log)
-    frontend = launch("frontend", command_for(npm, "start"), FRONTEND_DIR, frontend_log)
+    frontend = launch("frontend", command_for(npm, "start", "--", "--port", str(frontend_port)),
+                      FRONTEND_DIR, frontend_log)
 
     STATE_FILE.write_text(json.dumps({
         "startedAt": time.strftime("%Y-%m-%dT%H:%M:%S"),
         "processes": [
             {"name": "backend", "pid": backend.pid, "port": BACKEND_PORT, "log": str(backend_log)},
-            {"name": "frontend", "pid": frontend.pid, "port": FRONTEND_PORT, "log": str(frontend_log)},
+            {"name": "frontend", "pid": frontend.pid, "port": frontend_port, "log": str(frontend_log)},
         ],
     }, indent=2), encoding="utf-8")
 
     # 5. Esperar a que respondan
     info("Esperando a que todo arranque (la primera vez puede tardar varios minutos)...")
     ok = (wait_until_ready("Backend", BACKEND_HEALTH_URL, backend, backend_log, BACKEND_TIMEOUT_S)
-          and wait_until_ready("Frontend", FRONTEND_URL, frontend, frontend_log, FRONTEND_TIMEOUT_S))
+          and wait_until_ready("Frontend", frontend_url, frontend, frontend_log, FRONTEND_TIMEOUT_S))
     if not ok:
         info("Parando lo que se haya arrancado...")
         kill_tree(backend.pid)
@@ -228,12 +248,12 @@ def main() -> None:
         fail(f"El arranque ha fallado. Revisa los logs en {RUN_DIR}.")
 
     info("Flight Discovery esta en marcha.")
-    info(f"  Aplicacion: {FRONTEND_URL}")
+    info(f"  Aplicacion: {frontend_url}")
     info(f"  API:        {BACKEND_HEALTH_URL}")
     info(f"  Logs:       {RUN_DIR}")
     info("Para pararlo todo: python stop.py")
     if not args.no_browser:
-        webbrowser.open(FRONTEND_URL)
+        webbrowser.open(frontend_url)
 
 
 if __name__ == "__main__":
