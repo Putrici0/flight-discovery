@@ -84,7 +84,7 @@
       <dl class="aircraft-summary" *ngIf="selectedAircraft() as aircraft">
         <div>
           <dt>Combustible</dt>
-          <dd>{{ aircraft.fuelType }}</dd>
+          <dd>{{ fuelTypeLabel(aircraft.fuelType) }}</dd>
         </div>
         <div>
           <dt>Autonomia max.</dt>
@@ -380,7 +380,7 @@
             </div>
             <div>
               <dt>Tipo fuel usado</dt>
-              <dd>{{ route.fuelTypeUsed }}</dd>
+              <dd>{{ fuelTypeLabel(route.fuelTypeUsed) }}</dd>
             </div>
             <div>
               <dt>Aeropuerto fuel</dt>
@@ -628,7 +628,7 @@
             </div>
             <div>
               <dt>Tipo fuel</dt>
-              <dd>{{ route.fuelTypeUsed }}</dd>
+              <dd>{{ fuelTypeLabel(route.fuelTypeUsed) }}</dd>
             </div>
             <div>
               <dt>Fuel mock</dt>

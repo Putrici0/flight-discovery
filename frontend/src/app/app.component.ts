@@ -498,6 +498,11 @@ export class AppComponent implements OnInit, AfterViewInit, OnDestroy {
     this.renderMap();
   }
 
+  /** "AVGAS_100LL" -> "AVGAS 100LL": cabe en las tarjetas y se lee mejor. */
+  fuelTypeLabel(fuelType: string | null | undefined): string {
+    return (fuelType ?? '').replace(/_/g, ' ');
+  }
+
   /** Precio conocido del combustible en el aeropuerto de salida, o null si no hay dato. */
   private airportFuelPrice(fuelType: string): number | null {
     return this.selectedDepartureAirport()?.fuelPrices
@@ -1239,10 +1244,12 @@ export class AppComponent implements OnInit, AfterViewInit, OnDestroy {
   private addAirportMarker(airport: AirportLocation): void {
     L.marker([airport.latitude, airport.longitude], {
       icon: L.divIcon({
+        // Punto exacto del aeropuerto a la izquierda y etiqueta desplazada a la derecha: el avion,
+        // que se dibuja centrado en el aeropuerto al despegar y aterrizar, no tapa el codigo.
         className: 'route-airport-badge',
-        html: `<span>&#9992; ${airport.code}</span>`,
-        iconSize: [72, 26],
-        iconAnchor: [36, 13]
+        html: `<i class="airport-dot"></i><span>&#9992; ${airport.code}</span>`,
+        iconSize: [96, 26],
+        iconAnchor: [7, 13]
       }),
       zIndexOffset: 900
     })

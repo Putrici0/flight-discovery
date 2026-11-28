@@ -783,3 +783,7 @@ dd {
   color: #9a3412;
   font-size: 0.85rem;
 }
+
+.aircraft-summary dd {
+  overflow-wrap: anywhere;
+}
