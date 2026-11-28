@@ -149,24 +149,6 @@ export class AppComponent implements OnInit, AfterViewInit, OnDestroy {
 
   private map?: L.Map;
   private readonly routesLayer = L.layerGroup();
-  private readonly airportIcon = L.divIcon({
-    className: 'airport-marker',
-    html: '<span></span>',
-    iconSize: [18, 18],
-    iconAnchor: [9, 9]
-  });
-  private readonly waypointIcon = L.divIcon({
-    className: 'waypoint-marker',
-    html: '<span></span>',
-    iconSize: [12, 12],
-    iconAnchor: [6, 6]
-  });
-  private readonly orbitStartIcon = L.divIcon({
-    className: 'orbit-start-marker',
-    html: '<span>Inicio orbita</span>',
-    iconSize: [92, 24],
-    iconAnchor: [12, 12]
-  });
   private readonly aircraftProgressIcon = L.divIcon({
     className: 'aircraft-progress-marker',
     html: '<span>AV</span>',
@@ -210,8 +192,11 @@ export class AppComponent implements OnInit, AfterViewInit, OnDestroy {
       zoomControl: true
     }).setView([27.95, -15.55], 8);
 
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      attribution: '&copy; OpenStreetMap contributors'
+    // Mapa base topografico de Esri: muestra el relieve (util para vuelo visual) con menos ruido
+    // que el estandar de OSM. No requiere clave; revisar sus condiciones antes de un uso comercial.
+    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}', {
+      attribution: 'Tiles &copy; Esri &mdash; Esri, HERE, Garmin, USGS, &copy; OpenStreetMap contributors',
+      maxZoom: 18
     }).addTo(this.map);
 
     this.routesLayer.addTo(this.map);
@@ -533,20 +518,20 @@ export class AppComponent implements OnInit, AfterViewInit, OnDestroy {
     this.addAirportMarker(departureAirport);
 
     if (this.mapLayers.route) {
-      this.recommendations
-        .filter((_, index) => index !== this.selectedRouteIndex)
-        .forEach((route) => this.addRoutePolyline(route, this.routePoints(route, departureAirport), false));
+      this.recommendations.forEach((route, index) => {
+        if (index !== this.selectedRouteIndex) {
+          this.addAlternativeRoute(route, index, this.simplifiedRoutePoints(route, departureAirport));
+        }
+      });
     }
 
     const selectedRoute = this.selectedRoute();
     if (selectedRoute) {
       this.ensureWeatherTimeline(selectedRoute, departureAirport);
       if (this.mapLayers.route) {
-        this.addSelectedRoutePath(selectedRoute, departureAirport);
         this.addSightseeingManeuvers(selectedRoute);
-      }
-      if (this.mapLayers.waypoints) {
-        this.addWaypointMarkers(selectedRoute);
+        this.addSelectedRoutePath(selectedRoute, departureAirport);
+        this.addWaypointMarkers(selectedRoute, this.mapLayers.waypoints);
       }
       if (this.mapLayers.weather) {
         this.addWeatherOverlay(selectedRoute, departureAirport);
@@ -557,9 +542,9 @@ export class AppComponent implements OnInit, AfterViewInit, OnDestroy {
       if (this.mapLayers.route) {
         this.addFlightDirectionMarkers(selectedRoute, departureAirport);
       }
-    if (this.mapLayers.aircraft) {
-      this.addAnimatedAircraftMarker(selectedRoute, departureAirport);
-    }
+      if (this.mapLayers.aircraft) {
+        this.addAnimatedAircraftMarker(selectedRoute, departureAirport);
+      }
     }
 
     const selectedBounds = selectedRoute
@@ -568,8 +553,8 @@ export class AppComponent implements OnInit, AfterViewInit, OnDestroy {
 
     if (selectedBounds.isValid() && this.shouldFitMapOnNextRender) {
       this.map.fitBounds(selectedBounds, {
-        padding: [28, 28],
-        maxZoom: 10
+        padding: [48, 48],
+        maxZoom: 11
       });
       this.shouldFitMapOnNextRender = false;
     }
@@ -606,40 +591,59 @@ export class AppComponent implements OnInit, AfterViewInit, OnDestroy {
     return bounds;
   }
 
-  private addRoutePolyline(route: RecommendedRoute, points: L.LatLngExpression[], isSelected: boolean): void {
+  /** Aeropuerto, waypoints y regreso, sin las orbitas de observacion (para dibujar alternativas sin ruido). */
+  private simplifiedRoutePoints(route: RecommendedRoute, departureAirport: AirportLocation): L.LatLngExpression[] {
+    const departurePoint: L.LatLngExpression = [departureAirport.latitude, departureAirport.longitude];
+    return [
+      departurePoint,
+      ...route.waypoints.map((waypoint) => [waypoint.latitude, waypoint.longitude] as L.LatLngExpression),
+      departurePoint
+    ];
+  }
+
+  /** Ruta alternativa: linea gris discontinua; al pulsarla se selecciona. */
+  private addAlternativeRoute(route: RecommendedRoute, index: number, points: L.LatLngExpression[]): void {
     if (points.length <= 1) {
       return;
     }
 
     L.polyline(points, {
-      color: isSelected ? '#d9480f' : '#64748b',
-      weight: isSelected ? 5 : 2,
-      opacity: isSelected ? 0.95 : 0.22,
+      color: '#475569',
+      weight: 2.5,
+      opacity: 0.4,
+      dashArray: '5 7',
       lineCap: 'round',
       lineJoin: 'round'
     })
-      .bindPopup(route.name)
+      .bindTooltip(`${index + 1}. ${route.name}<br><small>Pulsa para verla</small>`, { sticky: true })
+      .on('click', () => this.selectRoute(index))
       .addTo(this.routesLayer);
   }
 
+  /** Ruta seleccionada: halo blanco y linea azul continua (incluye las zonas de observacion). */
   private addSelectedRoutePath(route: RecommendedRoute, departureAirport: AirportLocation): void {
     const points = this.routePoints(route, departureAirport);
-    this.addRoutePolyline(route, points, true);
-
-    if (route.sightseeingManeuvers?.length) {
-      this.selectedRouteNormalLegs(route, departureAirport).forEach((leg) => {
-        L.polyline(leg, {
-          color: '#7a2e0e',
-          weight: 2,
-          opacity: 0.35,
-          dashArray: '8 10',
-          lineCap: 'round',
-          lineJoin: 'round'
-        })
-          .bindPopup(`${route.name} - tramo base`)
-          .addTo(this.routesLayer);
-      });
+    if (points.length <= 1) {
+      return;
     }
+
+    L.polyline(points, {
+      color: '#ffffff',
+      weight: 9,
+      opacity: 0.9,
+      lineCap: 'round',
+      lineJoin: 'round',
+      interactive: false
+    }).addTo(this.routesLayer);
+    L.polyline(points, {
+      color: '#1d4ed8',
+      weight: 4,
+      opacity: 0.95,
+      lineCap: 'round',
+      lineJoin: 'round'
+    })
+      .bindTooltip(route.name, { sticky: true })
+      .addTo(this.routesLayer);
   }
 
   private addWeatherOverlay(route: RecommendedRoute, departureAirport: AirportLocation): void {
@@ -896,14 +900,15 @@ export class AppComponent implements OnInit, AfterViewInit, OnDestroy {
 
       L.marker(midpoint, {
         icon: L.divIcon({
-          className: 'flight-direction-marker',
-          html: `<span style="transform: rotate(${bearing}deg)">&#9650;</span>`,
-          iconSize: [22, 22],
-          iconAnchor: [11, 11]
+          className: 'route-arrow',
+          html: `<svg viewBox="0 0 16 16" style="transform: rotate(${bearing}deg)" aria-hidden="true">`
+            + '<path d="M8 2 L13 12 L8 9.5 L3 12 Z" /></svg>',
+          iconSize: [18, 18],
+          iconAnchor: [9, 9]
         }),
         zIndexOffset: 500
       })
-        .bindPopup(popup)
+        .bindTooltip(popup)
         .addTo(this.routesLayer);
     });
   }
@@ -1214,65 +1219,62 @@ export class AppComponent implements OnInit, AfterViewInit, OnDestroy {
     return legs;
   }
 
+  /**
+   * Zonas de observacion sugeridas. El bucle ya forma parte de la linea de la ruta (flightPath);
+   * aqui solo se anade una zona invisible con la explicacion al pasar el raton.
+   */
   private addSightseeingManeuvers(route: RecommendedRoute): void {
     route.sightseeingManeuvers?.forEach((maneuver) => {
       const waypoint = route.waypoints.find((candidate) => candidate.name === maneuver.waypointName);
-
       if (!waypoint) {
         return;
       }
 
       L.circle([waypoint.latitude, waypoint.longitude], {
         radius: maneuver.radiusKm * 1000,
-        color: '#7c3aed',
-        weight: 2,
-        opacity: 0.65,
-        fillColor: '#8b5cf6',
-        fillOpacity: 0.08,
-        dashArray: '6 8'
+        stroke: false,
+        fillOpacity: 0
       })
+        .bindTooltip(`Zona de observacion: ${waypoint.name} (~${Math.round(maneuver.minutes)} min)`, { sticky: true })
         .bindPopup(maneuver.description)
         .addTo(this.routesLayer);
-
-      const orbitPoints = maneuver.orbitPath?.map((point) => [point.latitude, point.longitude] as L.LatLngExpression) ?? [];
-      if (orbitPoints.length > 1) {
-        L.polyline(orbitPoints, {
-          color: '#7c3aed',
-          weight: 5,
-          opacity: 0.95,
-          lineCap: 'round',
-          lineJoin: 'round'
-        })
-          .bindPopup(maneuver.description)
-          .addTo(this.routesLayer);
-
-        const firstOrbitPoint = maneuver.orbitPath?.[0];
-        if (firstOrbitPoint) {
-          L.marker([firstOrbitPoint.latitude, firstOrbitPoint.longitude], {
-            icon: this.orbitStartIcon
-          })
-            .bindPopup(`Sector de observacion sugerido<br>${maneuver.description}`)
-            .addTo(this.routesLayer);
-        }
-      }
     });
   }
 
-  private addWaypointMarkers(route: RecommendedRoute): void {
-    route.waypoints.forEach((waypoint) => {
+  /** Waypoints numerados en orden de paso; el nombre se ve al pasar el raton o siempre con la capa "Waypoints". */
+  private addWaypointMarkers(route: RecommendedRoute, showLabels: boolean): void {
+    route.waypoints.forEach((waypoint, index) => {
       L.marker([waypoint.latitude, waypoint.longitude], {
-        icon: this.waypointIcon
+        icon: L.divIcon({
+          className: 'route-waypoint-badge',
+          html: `<span>${index + 1}</span>`,
+          iconSize: [24, 24],
+          iconAnchor: [12, 12]
+        }),
+        zIndexOffset: 800
       })
-        .bindPopup(`${waypoint.name}<br>${route.name}`)
+        .bindTooltip(`${index + 1}. ${waypoint.name}`, {
+          permanent: showLabels,
+          direction: 'top',
+          offset: [0, -12],
+          className: 'route-waypoint-label'
+        })
         .addTo(this.routesLayer);
     });
   }
 
+  /** Aeropuerto de salida como etiqueta con su codigo ICAO. */
   private addAirportMarker(airport: AirportLocation): void {
     L.marker([airport.latitude, airport.longitude], {
-      icon: this.airportIcon
+      icon: L.divIcon({
+        className: 'route-airport-badge',
+        html: `<span>&#9992; ${airport.code}</span>`,
+        iconSize: [72, 26],
+        iconAnchor: [36, 13]
+      }),
+      zIndexOffset: 900
     })
-      .bindPopup(`${airport.code} - ${airport.name}`)
+      .bindTooltip(`${airport.code} - ${airport.name}<br><small>Salida y llegada</small>`, { direction: 'top', offset: [0, -14] })
       .addTo(this.routesLayer);
   }
 
