@@ -100,17 +100,108 @@ select {
   paint-order: stroke;
 }
 
-.orbit-start-marker span {
-  display: inline-flex;
+/* --- Marcadores compactos: meteorologia y avion --- */
+.wx-chip span {
+  display: flex;
   align-items: center;
-  min-height: 22px;
-  border: 1px solid #6d28d9;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  border: 2px solid #ffffff;
   border-radius: 999px;
-  padding: 2px 7px;
+  background: #f8fafc;
+  box-shadow: 0 1px 5px rgba(15, 23, 42, 0.35);
+}
+
+.wx-chip svg {
+  width: 20px;
+  height: 20px;
+}
+
+.wx-chip.wx-good span {
+  box-shadow: 0 0 0 2px #22c55e, 0 1px 5px rgba(15, 23, 42, 0.35);
+}
+
+.wx-chip.wx-caution span {
+  box-shadow: 0 0 0 2px #f59e0b, 0 1px 5px rgba(15, 23, 42, 0.35);
+}
+
+.wx-chip.wx-poor span {
+  box-shadow: 0 0 0 2px #ef4444, 0 1px 5px rgba(15, 23, 42, 0.35);
+}
+
+.aircraft-icon svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  fill: #0f172a;
+  stroke: #ffffff;
+  stroke-width: 1.6;
+  paint-order: stroke;
+  filter: drop-shadow(0 1px 2px rgba(15, 23, 42, 0.45));
+}
+
+/* --- Marcadores del mapa creados por Leaflet (avion, meteorologia, viento, sol) ---
+   Deben estar en los estilos globales: Leaflet crea estos elementos fuera de la plantilla
+   del componente y los estilos encapsulados de Angular no se les aplican. */
+.aircraft-progress-marker span {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border: 2px solid #ffffff;
+  border-radius: 999px;
   color: #ffffff;
-  background: #7c3aed;
-  box-shadow: 0 2px 8px rgba(76, 29, 149, 0.24);
-  font-size: 0.72rem;
-  font-weight: 800;
-  white-space: nowrap;
+  background: #174a48;
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.25);
+  font-size: 0.62rem;
+  font-weight: 900;
+}
+
+.sun-direction-marker span {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 24px;
+  border-radius: 999px;
+  border: 1px solid rgba(180, 83, 9, 0.38);
+  background: rgba(255, 251, 235, 0.92);
+  color: #92400e;
+  font-size: 11px;
+  font-weight: 700;
+  box-shadow: 0 2px 8px rgba(146, 64, 14, 0.18);
+}
+
+.wind-vector-marker {
+  display: grid;
+  place-items: center;
+}
+
+.wind-vector-marker span {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 1px solid rgba(15, 23, 42, 0.26);
+  border-radius: 999px;
+  color: #174a48;
+  background: rgba(236, 253, 245, 0.9);
+  box-shadow: 0 3px 10px rgba(15, 23, 42, 0.18);
+  font-size: 17px;
+  font-weight: 900;
+  line-height: 1;
+  transform-origin: center;
+}
+
+.wind-vector-marker strong {
+  display: block;
+  width: 30px;
+  margin: 2px auto 0;
+  border-radius: 999px;
+  color: #174a48;
+  background: rgba(255, 255, 255, 0.92);
+  text-align: center;
+  font-size: 0.68rem;
+  line-height: 1.35;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.12);
 }

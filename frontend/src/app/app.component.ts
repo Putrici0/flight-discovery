@@ -46,6 +46,27 @@ interface WeatherTimelineFrame {
   points: WeatherTimelinePoint[];
 }
 
+interface WeatherStripCell {
+  index: number;
+  level: 'good' | 'caution' | 'poor';
+  inFlight: boolean;
+  title: string;
+}
+
+/** Condiciones estimadas en la posicion del avion en el instante elegido de la linea temporal. */
+interface AircraftConditions {
+  timeLabel: string;
+  phase: string;
+  windKmh: number;
+  windFrom: string;
+  cloudCoverPercent: number;
+  precipitationProbability: number;
+  visibilityKm: number;
+  temperatureCelsius: number;
+  level: 'good' | 'caution' | 'poor';
+  levelLabel: string;
+}
+
 interface MapLayerState {
   route: boolean;
   weather: boolean;
@@ -149,12 +170,10 @@ export class AppComponent implements OnInit, AfterViewInit, OnDestroy {
 
   private map?: L.Map;
   private readonly routesLayer = L.layerGroup();
-  private readonly aircraftProgressIcon = L.divIcon({
-    className: 'aircraft-progress-marker',
-    html: '<span>AV</span>',
-    iconSize: [30, 30],
-    iconAnchor: [15, 15]
-  });
+  /** Capas que cambian con la linea temporal (avion, recorrido y meteorologia); se redibujan solas. */
+  private readonly dynamicLayer = L.layerGroup();
+  /** Franja de colores con la evolucion meteorologica en la posicion del avion. */
+  protected weatherStripCells: WeatherStripCell[] = [];
 
   constructor(private readonly recommendationService: RecommendationService) {}
 
@@ -200,6 +219,7 @@ export class AppComponent implements OnInit, AfterViewInit, OnDestroy {
     }).addTo(this.map);
 
     this.routesLayer.addTo(this.map);
+    this.dynamicLayer.addTo(this.map);
     this.renderMap();
   }
 
@@ -282,12 +302,8 @@ export class AppComponent implements OnInit, AfterViewInit, OnDestroy {
     }
 
     const prefix = frame.elapsedMinutes < 0 ? '' : '+';
-    return `${prefix}${Math.round(frame.elapsedMinutes)} min - ${frame.time.toLocaleString([], {
-      day: '2-digit',
-      month: '2-digit',
-      hour: '2-digit',
-      minute: '2-digit'
-    })}`;
+    const clock = frame.time.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    return `${clock} (${prefix}${Math.round(frame.elapsedMinutes)} min)`;
   }
 
   protected weatherTimelineSourceLabel(): string {
@@ -305,7 +321,11 @@ export class AppComponent implements OnInit, AfterViewInit, OnDestroy {
 
   protected onWeatherFrameChanged(value: string | number): void {
     this.selectedWeatherFrameIndex = Number(value);
-    this.renderMap();
+    this.renderDynamicLayers();
+  }
+
+  protected trackStripCell(_: number, cell: WeatherStripCell): number {
+    return cell.index;
   }
 
   protected toggleTimelinePlayback(): void {
@@ -328,8 +348,8 @@ export class AppComponent implements OnInit, AfterViewInit, OnDestroy {
       if ((this.selectedWeatherFrame()?.elapsedMinutes ?? 0) < 0) {
         this.selectedWeatherFrameIndex = this.firstDepartureFrameIndex();
       }
-      this.renderMap();
-    }, 800);
+      this.renderDynamicLayers();
+    }, 400);
   }
 
   protected selectedRoute(): RecommendedRoute | undefined {
@@ -533,19 +553,15 @@ export class AppComponent implements OnInit, AfterViewInit, OnDestroy {
         this.addSelectedRoutePath(selectedRoute, departureAirport);
         this.addWaypointMarkers(selectedRoute, this.mapLayers.waypoints);
       }
-      if (this.mapLayers.weather) {
-        this.addWeatherOverlay(selectedRoute, departureAirport);
-      }
       if (this.mapLayers.sun) {
         this.addSunDirection(selectedRoute, departureAirport);
       }
       if (this.mapLayers.route) {
         this.addFlightDirectionMarkers(selectedRoute, departureAirport);
       }
-      if (this.mapLayers.aircraft) {
-        this.addAnimatedAircraftMarker(selectedRoute, departureAirport);
-      }
     }
+
+    this.renderDynamicLayers();
 
     const selectedBounds = selectedRoute
       ? this.routeBounds(this.routePoints(selectedRoute, departureAirport))
@@ -560,6 +576,23 @@ export class AppComponent implements OnInit, AfterViewInit, OnDestroy {
     }
 
     setTimeout(() => this.map?.invalidateSize(), 0);
+  }
+
+  /** Redibuja solo lo que depende del instante de la linea temporal. */
+  private renderDynamicLayers(): void {
+    this.dynamicLayer.clearLayers();
+    this.removeRainViewerLayer();
+    const departureAirport = this.departureAirport();
+    const route = this.selectedRoute();
+    if (!this.map || !departureAirport || !route) {
+      return;
+    }
+    if (this.mapLayers.weather) {
+      this.addWeatherOverlay(route, departureAirport);
+    }
+    if (this.mapLayers.aircraft) {
+      this.addAnimatedAircraftMarker(route, departureAirport);
+    }
   }
 
   private departureAirport(): AirportLocation | undefined {
@@ -677,14 +710,14 @@ export class AppComponent implements OnInit, AfterViewInit, OnDestroy {
       fillOpacity: 0.16
     })
       .bindPopup(popupText)
-      .addTo(this.routesLayer);
+      .addTo(this.dynamicLayer);
 
     L.marker(midpoint, {
       icon: this.weatherVisualIcon(route, wind, precipitation, cloudCover, visibility, weatherScore),
       zIndexOffset: 600
     })
-      .bindPopup(popupText)
-      .addTo(this.routesLayer);
+      .bindTooltip(popupText, { direction: 'top', offset: [0, -14] })
+      .addTo(this.dynamicLayer);
 
     [0.22, 0.78].forEach((ratio) => {
       const point = this.pointAtRouteRatio(routePoints, ratio);
@@ -701,7 +734,7 @@ export class AppComponent implements OnInit, AfterViewInit, OnDestroy {
         fillOpacity: 0.55
       })
         .bindPopup(popupText)
-        .addTo(this.routesLayer);
+        .addTo(this.dynamicLayer);
     });
   }
 
@@ -713,88 +746,34 @@ export class AppComponent implements OnInit, AfterViewInit, OnDestroy {
     visibilityKm: number,
     weatherScore: number
   ): L.DivIcon {
+    const level = this.weatherLevel(weatherScore);
+    const label = this.weatherPopupText(route, windKmh, precipitationProbability, cloudCoverPercent, visibilityKm, weatherScore)
+      .replace(/<br>/g, '. ');
     return L.divIcon({
-      className: [
-        'weather-map-marker',
-        this.weatherMarkerClass(weatherScore),
-        this.cloudMarkerClass(cloudCoverPercent),
-        this.rainMarkerClass(precipitationProbability),
-        this.windMarkerClass(windKmh)
-      ].join(' '),
-      html: `
-        <div
-          class="weather-scene"
-          aria-label="${this.weatherPopupText(route, windKmh, precipitationProbability, cloudCoverPercent, visibilityKm, weatherScore).replace(/<br>/g, '. ')}"
-        >
-          <span class="weather-glow"></span>
-          <span class="cloud cloud-a"></span>
-          <span class="cloud cloud-b"></span>
-          <span class="cloud cloud-c"></span>
-          <span class="wind wind-a"></span>
-          <span class="wind wind-b"></span>
-          <span class="rain rain-a"></span>
-          <span class="rain rain-b"></span>
-          <span class="rain rain-c"></span>
-          <span class="rain rain-d"></span>
-          <span class="rain rain-e"></span>
-          <span class="rain rain-f"></span>
-        </div>
-      `,
-      iconSize: [118, 78],
-      iconAnchor: [59, 78]
+      className: `wx-chip wx-${level}`,
+      html: `<span role="img" aria-label="${label}">${this.weatherGlyph(cloudCoverPercent, precipitationProbability)}</span>`,
+      iconSize: [30, 30],
+      iconAnchor: [15, 15]
     });
   }
 
-  private weatherMarkerClass(weatherScore: number): string {
-    if (weatherScore >= 75) {
-      return 'good';
+  /** Simbolo sencillo segun lluvia y nubosidad: sol, sol con nubes, nubes o lluvia. */
+  private weatherGlyph(cloudCoverPercent: number, precipitationProbability: number): string {
+    const sun = '<circle cx="9" cy="9" r="4" fill="#facc15"/>';
+    const cloud = '<path d="M7 18h10a3.5 3.5 0 0 0 0-7 5 5 0 0 0-9.6 1.2A3 3 0 0 0 7 18z" fill="#ffffff" stroke="#64748b" stroke-width="1.2"/>';
+    const rain = '<path d="M9 20l-1 2.5M13 20l-1 2.5M17 20l-1 2.5" stroke="#2563eb" stroke-width="1.6" stroke-linecap="round"/>';
+    let content: string;
+    if (precipitationProbability >= 40) {
+      content = cloud + rain;
+    } else if (cloudCoverPercent >= 60) {
+      content = cloud;
+    } else if (cloudCoverPercent >= 25) {
+      content = sun + cloud;
+    } else {
+      content = '<circle cx="12" cy="12" r="5" fill="#facc15"/>'
+        + '<path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4" stroke="#f59e0b" stroke-width="1.6" stroke-linecap="round"/>';
     }
-
-    if (weatherScore >= 50) {
-      return 'caution';
-    }
-
-    return 'poor';
-  }
-
-  private cloudMarkerClass(cloudCoverPercent: number): string {
-    if (cloudCoverPercent >= 70) {
-      return 'cloud-heavy';
-    }
-
-    if (cloudCoverPercent >= 35) {
-      return 'cloud-medium';
-    }
-
-    return 'cloud-light';
-  }
-
-  private rainMarkerClass(precipitationProbability: number): string {
-    if (precipitationProbability >= 55) {
-      return 'rain-heavy';
-    }
-
-    if (precipitationProbability >= 25) {
-      return 'rain-medium';
-    }
-
-    if (precipitationProbability >= 10) {
-      return 'rain-light';
-    }
-
-    return 'rain-none';
-  }
-
-  private windMarkerClass(windKmh: number): string {
-    if (windKmh >= 32) {
-      return 'wind-strong';
-    }
-
-    if (windKmh >= 18) {
-      return 'wind-medium';
-    }
-
-    return 'wind-light';
+    return `<svg viewBox="0 0 24 24" aria-hidden="true">${content}</svg>`;
   }
 
   private weatherOverlayColor(
@@ -936,7 +915,7 @@ export class AppComponent implements OnInit, AfterViewInit, OnDestroy {
         fillOpacity: 0.035 + Math.min(0.10, point.cloudCoverPercent / 900)
       })
         .bindPopup(popupText)
-        .addTo(this.routesLayer);
+        .addTo(this.dynamicLayer);
 
       L.marker([point.latitude, point.longitude], {
         icon: this.weatherVisualIcon(
@@ -949,8 +928,8 @@ export class AppComponent implements OnInit, AfterViewInit, OnDestroy {
         ),
         zIndexOffset: 610
       })
-        .bindPopup(popupText)
-        .addTo(this.routesLayer);
+        .bindTooltip(popupText, { direction: 'top', offset: [0, -14] })
+        .addTo(this.dynamicLayer);
 
       if (this.mapLayers.wind) {
         this.addWindMarker(point, popupText);
@@ -969,7 +948,7 @@ export class AppComponent implements OnInit, AfterViewInit, OnDestroy {
       zIndexOffset: 620
     })
       .bindPopup(`${popupText}<br>Flecha: direccion aproximada hacia donde sopla el viento.`)
-      .addTo(this.routesLayer);
+      .addTo(this.dynamicLayer);
   }
 
   private addRainViewerRadarLayer(frame: WeatherTimelineFrame): void {
@@ -1088,36 +1067,29 @@ export class AppComponent implements OnInit, AfterViewInit, OnDestroy {
 
     if (trailPoints.length > 1) {
       L.polyline(trailPoints, {
-        color: '#ea580c',
-        weight: 8,
-        opacity: 0.82,
+        color: '#1e3a8a',
+        weight: 6,
+        opacity: 0.9,
         lineCap: 'round',
         lineJoin: 'round'
       })
         .bindPopup(`Tramo recorrido estimado: +${Math.round(elapsedMinutes)} min`)
-        .addTo(this.routesLayer);
+        .addTo(this.dynamicLayer);
     }
 
     L.marker(point, {
       icon: L.divIcon({
-        className: 'animated-aircraft-marker',
-        html: `
-          <span class="aircraft-halo">
-            <span class="aircraft-bearing" style="transform: rotate(${bearing}deg)">
-              <span class="aircraft-nose"></span>
-              <span class="aircraft-wing aircraft-wing-left"></span>
-              <span class="aircraft-wing aircraft-wing-right"></span>
-              <span class="aircraft-tail"></span>
-            </span>
-          </span>
-        `,
-        iconSize: [72, 72],
-        iconAnchor: [36, 36]
+        className: 'aircraft-icon',
+        html: `<svg viewBox="0 0 32 32" style="transform: rotate(${bearing}deg)" aria-hidden="true">`
+          + '<path d="M16 2c1.3 0 2 1.3 2 3v7l11 6v3l-11-3v6l3 2.5V29l-5-1.5-5 1.5v-2.5l3-2.5v-6l-11 3v-3l11-6V5c0-1.7.7-3 2-3z"/>'
+          + '</svg>',
+        iconSize: [30, 30],
+        iconAnchor: [15, 15]
       }),
       zIndexOffset: 2000
     })
       .bindPopup(`Avion estimado +${Math.round(elapsedMinutes)} min de ${Math.round(route.estimatedTimeMinutes)} min`)
-      .addTo(this.routesLayer);
+      .addTo(this.dynamicLayer);
   }
 
   private routeProgressPoints(points: L.LatLngExpression[], ratio: number): L.LatLngExpression[] {
@@ -1291,13 +1263,14 @@ export class AppComponent implements OnInit, AfterViewInit, OnDestroy {
 
     if (route.weatherIsMock || route.routeWeatherSummary?.isMock || this.weatherProviderLabel(route) === 'mock') {
       this.weatherTimelineFrames = this.mockWeatherTimeline(route, departureAirport);
+      this.onTimelineLoaded(route);
       return;
     }
 
     const samplePoints = this.weatherSamplePoints(route, departureAirport);
     const departureTime = this.departureTime(route);
-    const endTime = new Date(departureTime.getTime() + (route.estimatedTimeMinutes + 90) * 60_000);
-    const startTime = new Date(departureTime.getTime() - 90 * 60_000);
+    const endTime = new Date(departureTime.getTime() + (route.estimatedTimeMinutes + 60) * 60_000);
+    const startTime = new Date(departureTime.getTime() - 60 * 60_000);
     this.weatherTimelineLoading = true;
     this.weatherTimelineSubscription?.unsubscribe();
     this.weatherTimelineSubscription = this.recommendationService.weatherForecast(
@@ -1310,6 +1283,7 @@ export class AppComponent implements OnInit, AfterViewInit, OnDestroy {
         const forecasts = Array.isArray(response) ? response : [response];
         this.weatherTimelineFrames = this.openMeteoWeatherTimeline(route, departureAirport, forecasts);
         this.weatherTimelineLoading = false;
+        this.onTimelineLoaded(route);
         this.renderMap();
       },
       error: () => {
@@ -1326,6 +1300,7 @@ export class AppComponent implements OnInit, AfterViewInit, OnDestroy {
     this.weatherTimelineSubscription = undefined;
     this.weatherTimelineKey = '';
     this.weatherTimelineFrames = [];
+    this.weatherStripCells = [];
     this.selectedWeatherFrameIndex = 0;
     this.weatherTimelineLoading = false;
     this.weatherTimelineError = '';
@@ -1460,7 +1435,7 @@ export class AppComponent implements OnInit, AfterViewInit, OnDestroy {
 
   private weatherSamplePoints(route: RecommendedRoute, departureAirport: AirportLocation): WeatherSamplePoint[] {
     const points = this.routePoints(route, departureAirport);
-    return [0.15, 0.5, 0.85]
+    return [0.05, 0.2, 0.35, 0.5, 0.65, 0.8, 0.95]
       .map((routeRatio) => {
         const point = this.pointAtRouteRatio(points, routeRatio);
         return point ? { latitude: L.latLng(point).lat, longitude: L.latLng(point).lng, routeRatio } : null;
@@ -1469,10 +1444,11 @@ export class AppComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 
   private timelineElapsedMinutes(route: RecommendedRoute): number[] {
-    const stepMinutes = route.estimatedTimeMinutes > 120 ? 2 : 1;
-    const endMinute = Math.ceil((route.estimatedTimeMinutes + 60) / stepMinutes) * stepMinutes;
+    // Desde 30 min antes de salir hasta 30 min despues de aterrizar, con unos 150 pasos como maximo.
+    const stepMinutes = Math.max(1, Math.ceil((route.estimatedTimeMinutes + 60) / 150));
+    const endMinute = Math.ceil((route.estimatedTimeMinutes + 30) / stepMinutes) * stepMinutes;
     const minutes: number[] = [];
-    for (let minute = -60; minute <= endMinute; minute += stepMinutes) {
+    for (let minute = -30; minute <= endMinute; minute += stepMinutes) {
       minutes.push(minute);
     }
 
@@ -1494,6 +1470,93 @@ export class AppComponent implements OnInit, AfterViewInit, OnDestroy {
 
   private round(value: number): number {
     return Math.round(value * 100) / 100;
+  }
+
+  /** Tras cargar la linea temporal: situarla en la salida y preparar la franja de condiciones. */
+  private onTimelineLoaded(route: RecommendedRoute): void {
+    this.selectedWeatherFrameIndex = this.firstDepartureFrameIndex();
+    this.weatherStripCells = this.weatherTimelineFrames.map((frame, index) => {
+      const point = this.weatherAtAircraft(route, frame);
+      const level = this.weatherLevel(this.estimatedWeatherScore(point));
+      const clock = frame.time.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      return {
+        index,
+        level,
+        inFlight: frame.elapsedMinutes >= 0 && frame.elapsedMinutes <= route.estimatedTimeMinutes,
+        title: `${clock}: viento ${Math.round(point.windKmh)} km/h, nubes ${Math.round(point.cloudCoverPercent)} %, `
+          + `lluvia ${Math.round(point.precipitationProbability)} %`
+      };
+    });
+  }
+
+  /** Condiciones meteorologicas estimadas donde esta el avion en el instante elegido. */
+  protected aircraftConditions(): AircraftConditions | undefined {
+    const route = this.selectedRoute();
+    const frame = this.selectedWeatherFrame();
+    if (!route || !frame || !frame.points.length) {
+      return undefined;
+    }
+
+    const point = this.weatherAtAircraft(route, frame);
+    const level = this.weatherLevel(this.estimatedWeatherScore(point));
+    const phase = frame.elapsedMinutes < 0
+      ? `En tierra, ${Math.round(-frame.elapsedMinutes)} min antes de salir`
+      : frame.elapsedMinutes > route.estimatedTimeMinutes
+        ? 'Ya en tierra tras el vuelo'
+        : `En vuelo, ${Math.round(frame.elapsedMinutes / Math.max(1, route.estimatedTimeMinutes) * 100)} % del recorrido`;
+
+    return {
+      timeLabel: frame.time.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      phase,
+      windKmh: Math.round(point.windKmh),
+      windFrom: this.cardinalDirection(point.windDirectionDegrees),
+      cloudCoverPercent: Math.round(point.cloudCoverPercent),
+      precipitationProbability: Math.round(point.precipitationProbability),
+      visibilityKm: Math.round(point.visibilityKm),
+      temperatureCelsius: Math.round(point.temperatureCelsius),
+      level,
+      levelLabel: level === 'good' ? 'Buenas' : level === 'caution' ? 'Precaucion' : 'Desfavorables'
+    };
+  }
+
+  /** Interpola las muestras de la ruta en la fraccion recorrida por el avion en ese instante. */
+  private weatherAtAircraft(route: RecommendedRoute, frame: WeatherTimelineFrame): WeatherTimelinePoint {
+    const ratio = route.estimatedTimeMinutes <= 0
+      ? 0
+      : Math.max(0, Math.min(1, frame.elapsedMinutes / route.estimatedTimeMinutes));
+    const points = [...frame.points].sort((a, b) => a.routeRatio - b.routeRatio);
+    if (ratio <= points[0].routeRatio) {
+      return points[0];
+    }
+    const last = points[points.length - 1];
+    if (ratio >= last.routeRatio) {
+      return last;
+    }
+    const upperIndex = points.findIndex((point) => point.routeRatio >= ratio);
+    const lower = points[upperIndex - 1];
+    const upper = points[upperIndex];
+    const t = (ratio - lower.routeRatio) / Math.max(1e-6, upper.routeRatio - lower.routeRatio);
+    const mix = (a: number, b: number) => a + (b - a) * t;
+    return {
+      latitude: mix(lower.latitude, upper.latitude),
+      longitude: mix(lower.longitude, upper.longitude),
+      routeRatio: ratio,
+      temperatureCelsius: mix(lower.temperatureCelsius, upper.temperatureCelsius),
+      windKmh: mix(lower.windKmh, upper.windKmh),
+      windDirectionDegrees: t < 0.5 ? lower.windDirectionDegrees : upper.windDirectionDegrees,
+      cloudCoverPercent: mix(lower.cloudCoverPercent, upper.cloudCoverPercent),
+      precipitationProbability: mix(lower.precipitationProbability, upper.precipitationProbability),
+      visibilityKm: mix(lower.visibilityKm, upper.visibilityKm)
+    };
+  }
+
+  private weatherLevel(score: number): 'good' | 'caution' | 'poor' {
+    return score >= 75 ? 'good' : score >= 50 ? 'caution' : 'poor';
+  }
+
+  private cardinalDirection(degrees: number): string {
+    const names = ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO'];
+    return names[Math.round(((degrees % 360) + 360) % 360 / 45) % 8];
   }
 
   private firstDepartureFrameIndex(): number {

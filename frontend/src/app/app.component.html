@@ -211,13 +211,40 @@
             <strong>{{ weatherTimelineLabel() }}</strong>
           </div>
 
+          <div class="weather-strip" *ngIf="weatherStripCells.length > 1" aria-label="Evolucion meteorologica en la posicion del avion">
+            <span
+              *ngFor="let cell of weatherStripCells; trackBy: trackStripCell"
+              class="strip-cell"
+              [class.good]="cell.level === 'good'"
+              [class.caution]="cell.level === 'caution'"
+              [class.poor]="cell.level === 'poor'"
+              [class.out-of-flight]="!cell.inFlight"
+              [class.current]="cell.index === selectedWeatherFrameIndex"
+              [title]="cell.title"
+              (click)="onWeatherFrameChanged(cell.index)"
+            ></span>
+          </div>
+
+          <div class="aircraft-conditions" *ngIf="aircraftConditions() as conditions">
+            <span
+              class="conditions-level"
+              [class.good]="conditions.level === 'good'"
+              [class.caution]="conditions.level === 'caution'"
+              [class.poor]="conditions.level === 'poor'"
+            >{{ conditions.levelLabel }}</span>
+            <strong>{{ conditions.timeLabel }}</strong>
+            <span class="conditions-phase">{{ conditions.phase }}</span>
+            <span>Viento {{ conditions.windKmh }} km/h del {{ conditions.windFrom }}</span>
+            <span>Nubes {{ conditions.cloudCoverPercent }} %</span>
+            <span>Lluvia {{ conditions.precipitationProbability }} %</span>
+            <span>Visib. {{ conditions.visibilityKm }} km</span>
+            <span>{{ conditions.temperatureCelsius }} &deg;C</span>
+          </div>
+
           <p class="timeline-source" *ngIf="weatherTimelineLoading">Cargando evolucion meteorologica...</p>
           <p class="timeline-source error" *ngIf="weatherTimelineError">{{ weatherTimelineError }}</p>
           <p class="timeline-source">
             {{ weatherTimelineSourceLabel() }} {{ radarStatus }}
-          </p>
-          <p class="timeline-source" *ngIf="!mapLayers.weather">
-            Modo limpio: la meteorologia visual esta oculta. Activala con su capa cuando quieras compararla con la ruta.
           </p>
         </div>
       </div>
