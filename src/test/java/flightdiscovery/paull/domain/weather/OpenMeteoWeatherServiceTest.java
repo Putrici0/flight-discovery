@@ -9,11 +9,17 @@ import static org.springframework.test.web.client.match.MockRestRequestMatchers.
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withServerError;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
+import org.springframework.test.web.client.ExpectedCount;
 import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestClient;
 
@@ -121,6 +127,91 @@ class OpenMeteoWeatherServiceTest {
         org.junit.jupiter.api.Assertions.assertThrows(WeatherServiceException.class,
                 () -> weatherService.weatherFor(27.93, -15.39, departure));
         server.verify();
+    }
+
+    @Test
+    void oneRequestServesEveryHourOfTheDayAndNearbyPoints() {
+        RestClient.Builder restClientBuilder = RestClient.builder().baseUrl("https://api.open-meteo.com");
+        MockRestServiceServer server = MockRestServiceServer.bindTo(restClientBuilder).build();
+        OpenMeteoWeatherService weatherService = new OpenMeteoWeatherService(
+                restClientBuilder.build(),
+                new MockWeatherService()
+        );
+        // Se pide la celda redondeada, no la coordenada exacta.
+        server.expect(requestTo(containsString("/v1/forecast")))
+                .andExpect(queryParam("latitude", "27.9"))
+                .andExpect(queryParam("longitude", "-15.4"))
+                .andRespond(withSuccess(TWO_HOUR_FORECAST, MediaType.APPLICATION_JSON));
+
+        WeatherData nine = weatherService.weatherFor(27.93, -15.39, LocalDateTime.parse("2026-08-25T09:10"));
+        WeatherData ten = weatherService.weatherFor(27.91, -15.41, LocalDateTime.parse("2026-08-25T10:05"));
+
+        assertEquals(12.0, nine.windKmh(), 0.01);
+        assertEquals(18.5, ten.windKmh(), 0.01);
+        server.verify();
+    }
+
+    @Test
+    void cachedForecastExpiresAfterHalfAnHour() {
+        RestClient.Builder restClientBuilder = RestClient.builder().baseUrl("https://api.open-meteo.com");
+        MockRestServiceServer server = MockRestServiceServer.bindTo(restClientBuilder).build();
+        MutableClock clock = new MutableClock(Instant.parse("2026-08-25T08:00:00Z"));
+        OpenMeteoWeatherService weatherService = new OpenMeteoWeatherService(
+                restClientBuilder.build(),
+                new MockWeatherService(),
+                clock
+        );
+        server.expect(ExpectedCount.twice(), requestTo(containsString("/v1/forecast")))
+                .andRespond(withSuccess(TWO_HOUR_FORECAST, MediaType.APPLICATION_JSON));
+        LocalDateTime departure = LocalDateTime.parse("2026-08-25T10:00");
+
+        weatherService.weatherFor(28.0, -15.0, departure);
+        clock.advance(Duration.ofMinutes(20));
+        weatherService.weatherFor(28.0, -15.0, departure);
+        clock.advance(Duration.ofMinutes(15));
+        weatherService.weatherFor(28.0, -15.0, departure);
+
+        server.verify();
+    }
+
+    private static final String TWO_HOUR_FORECAST = """
+            {
+              "hourly": {
+                "time": ["2026-08-25T09:00", "2026-08-25T10:00"],
+                "temperature_2m": [22.5, 23.7],
+                "wind_speed_10m": [12.0, 18.5],
+                "cloud_cover": [35.0, 42.0],
+                "precipitation_probability": [5.0, 10.0],
+                "visibility": [24000.0, 18000.0]
+              }
+            }
+            """;
+
+    private static final class MutableClock extends Clock {
+        private Instant now;
+
+        MutableClock(Instant now) {
+            this.now = now;
+        }
+
+        void advance(Duration duration) {
+            now = now.plus(duration);
+        }
+
+        @Override
+        public ZoneId getZone() {
+            return ZoneOffset.UTC;
+        }
+
+        @Override
+        public Clock withZone(ZoneId zone) {
+            return this;
+        }
+
+        @Override
+        public Instant instant() {
+            return now;
+        }
     }
 
     private FlightRoute route() {

@@ -34,14 +34,21 @@ public class OpenMeteoWeatherService implements WeatherService {
     private static final double DEFAULT_VISIBILITY_METERS = 10000.0;
     private static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(3);
     private static final Duration READ_TIMEOUT = Duration.ofSeconds(5);
-    /** Tras un fallo en un punto/hora, no se vuelve a consultar durante este tiempo. */
+    /** Tras un fallo en una celda/dia, no se vuelve a consultar durante este tiempo. */
     private static final Duration FAILURE_TTL = Duration.ofMinutes(1);
+    /** Open-Meteo actualiza sus modelos cada hora; una prevision cacheada caduca antes. */
+    private static final Duration FORECAST_TTL = Duration.ofMinutes(30);
     /** Limite de entradas en cache; al superarlo se vacia (evita crecimiento ilimitado). */
-    private static final int MAX_CACHE_ENTRIES = 5_000;
+    private static final int MAX_CACHE_ENTRIES = 2_000;
 
     private final RestClient restClient;
     private final WeatherService fallbackWeatherService;
-    private final Map<String, WeatherData> cache = new ConcurrentHashMap<>();
+    /**
+     * Prevision horaria de un dia completo por celda de 0.1 grados (unos 10 km). Una sola peticion
+     * sirve para todas las horas de ese dia, asi que consultar cada punto de la ruta a su hora de paso
+     * no multiplica las llamadas.
+     */
+    private final Map<String, CachedForecast> cache = new ConcurrentHashMap<>();
     private final Map<String, Instant> failedUntil = new ConcurrentHashMap<>();
     private final Clock clock;
 
@@ -93,30 +100,42 @@ public class OpenMeteoWeatherService implements WeatherService {
             double longitude,
             LocalDateTime plannedDepartureDateTime
     ) {
-        String cacheKey = cacheKey(latitude, longitude, plannedDepartureDateTime);
-        WeatherData cachedWeatherData = cache.get(cacheKey);
-        if (cachedWeatherData != null) {
-            return cachedWeatherData;
-        }
+        double cellLatitude = toCell(latitude);
+        double cellLongitude = toCell(longitude);
+        LocalDate date = plannedDepartureDateTime.toLocalDate();
+        String cacheKey = cellLatitude + ":" + cellLongitude + ":" + date;
         Instant now = clock.instant();
-        Instant retryAfter = failedUntil.get(cacheKey);
-        if (retryAfter != null && retryAfter.isAfter(now)) {
-            throw new WeatherServiceException("Open-Meteo lookup failed recently; not retried yet");
-        }
 
         try {
-            OpenMeteoForecastResponse response = fetchForecast(latitude, longitude, plannedDepartureDateTime.toLocalDate());
+            CachedForecast cached = cache.get(cacheKey);
+            if (cached != null && cached.fetchedAt().plus(FORECAST_TTL).isAfter(now)) {
+                return toWeatherData(cached.response(), plannedDepartureDateTime);
+            }
+            Instant retryAfter = failedUntil.get(cacheKey);
+            if (retryAfter != null && retryAfter.isAfter(now)) {
+                throw new WeatherServiceException("Open-Meteo lookup failed recently; not retried yet");
+            }
+
+            OpenMeteoForecastResponse response = fetchForecast(cellLatitude, cellLongitude, date);
             WeatherData weatherData = toWeatherData(response, plannedDepartureDateTime);
             if (cache.size() >= MAX_CACHE_ENTRIES) {
                 cache.clear();
             }
-            cache.put(cacheKey, weatherData);
+            cache.put(cacheKey, new CachedForecast(response, now));
             failedUntil.remove(cacheKey);
             return weatherData;
         } catch (RestClientException | IllegalArgumentException | NullPointerException exception) {
             failedUntil.put(cacheKey, now.plus(FAILURE_TTL));
             throw new WeatherServiceException("Unable to retrieve weather data from Open-Meteo", exception);
         }
+    }
+
+    private record CachedForecast(OpenMeteoForecastResponse response, Instant fetchedAt) {
+    }
+
+    /** Redondea a 0.1 grados: se pide y se cachea la misma celda. */
+    private static double toCell(double coordinate) {
+        return Math.round(coordinate * 10.0) / 10.0;
     }
 
     private OpenMeteoForecastResponse fetchForecast(double latitude, double longitude, LocalDate date) {
@@ -154,14 +173,6 @@ public class OpenMeteoWeatherService implements WeatherService {
                 "open-meteo",
                 false
         );
-    }
-
-    private String cacheKey(double latitude, double longitude, LocalDateTime plannedDepartureDateTime) {
-        double roundedLatitude = Math.round(latitude * 10.0) / 10.0;
-        double roundedLongitude = Math.round(longitude * 10.0) / 10.0;
-        LocalDateTime roundedHour = plannedDepartureDateTime.truncatedTo(ChronoUnit.HOURS);
-
-        return roundedLatitude + ":" + roundedLongitude + ":" + roundedHour;
     }
 
     private int closestHourlyIndex(List<String> times, LocalDateTime plannedDepartureDateTime) {
