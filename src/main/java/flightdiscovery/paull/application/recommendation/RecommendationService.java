@@ -303,6 +303,11 @@ public class RecommendationService {
         LOGGER.info("Recommendation diagnostics: routesReachingScoring={} predefinedReachingScoring={} generatedReachingScoring={}",
                 routesForScoring.size(), predefinedRoutes.size(), generatedRoutes.size());
 
+        activeWeatherService.prefetch(
+                routesForScoring.stream()
+                        .flatMap(route -> routeWeatherSummaryService.routeWeatherPoints(route, departureAirport).stream())
+                        .toList(),
+                LocalDateTime.parse(request.effectivePlannedDepartureDateTime()).toLocalDate());
         List<ScoredRoute> scoredRoutes = routesForScoring.stream()
                 .map(route -> new ScoredRoute(
                         route,

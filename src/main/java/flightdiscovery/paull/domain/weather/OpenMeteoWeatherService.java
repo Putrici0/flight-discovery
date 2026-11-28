@@ -6,9 +6,13 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
+import java.util.Collection;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
@@ -18,6 +22,7 @@ import org.springframework.web.client.RestClientException;
 
 import flightdiscovery.paull.domain.model.FlightRoute;
 import flightdiscovery.paull.domain.model.WeatherData;
+import flightdiscovery.paull.domain.model.Waypoint;
 
 @Service
 @ConditionalOnProperty(name = "weather.provider", havingValue = "open-meteo")
@@ -40,6 +45,8 @@ public class OpenMeteoWeatherService implements WeatherService {
     private static final Duration FORECAST_TTL = Duration.ofMinutes(30);
     /** Limite de entradas en cache; al superarlo se vacia (evita crecimiento ilimitado). */
     private static final int MAX_CACHE_ENTRIES = 2_000;
+    /** Peticiones simultaneas a Open-Meteo al precargar una busqueda. */
+    private static final int PREFETCH_PARALLELISM = 6;
 
     private final RestClient restClient;
     private final WeatherService fallbackWeatherService;
@@ -127,6 +134,41 @@ public class OpenMeteoWeatherService implements WeatherService {
         } catch (RestClientException | IllegalArgumentException | NullPointerException exception) {
             failedUntil.put(cacheKey, now.plus(FAILURE_TTL));
             throw new WeatherServiceException("Unable to retrieve weather data from Open-Meteo", exception);
+        }
+    }
+
+    /**
+     * Descarga en paralelo las celdas que aun no estan en cache. Una busqueda toca unas 30 celdas;
+     * en serie eran varios segundos de espera la primera vez que se consultaba un dia.
+     */
+    @Override
+    public void prefetch(Collection<Waypoint> points, LocalDate date) {
+        Map<String, Waypoint> missingCells = new LinkedHashMap<>();
+        Instant now = clock.instant();
+        for (Waypoint point : points) {
+            String key = toCell(point.latitude()) + ":" + toCell(point.longitude()) + ":" + date;
+            CachedForecast cached = cache.get(key);
+            Instant retryAfter = failedUntil.get(key);
+            boolean fresh = cached != null && cached.fetchedAt().plus(FORECAST_TTL).isAfter(now);
+            boolean recentlyFailed = retryAfter != null && retryAfter.isAfter(now);
+            if (!fresh && !recentlyFailed) {
+                missingCells.putIfAbsent(key, point);
+            }
+        }
+        if (missingCells.size() < 2) {
+            return;
+        }
+        LocalDateTime noon = date.atTime(12, 0);
+        try (ExecutorService executor = Executors.newFixedThreadPool(Math.min(PREFETCH_PARALLELISM, missingCells.size()))) {
+            for (Waypoint point : missingCells.values()) {
+                executor.submit(() -> {
+                    try {
+                        weatherFor(point.latitude(), point.longitude(), noon);
+                    } catch (WeatherServiceException ignored) {
+                        // El fallo queda en failedUntil y la consulta normal usara el respaldo.
+                    }
+                });
+            }
         }
     }
 

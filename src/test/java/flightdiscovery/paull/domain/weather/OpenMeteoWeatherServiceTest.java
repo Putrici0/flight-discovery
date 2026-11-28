@@ -12,6 +12,7 @@ import static org.springframework.test.web.client.response.MockRestResponseCreat
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
@@ -27,6 +28,7 @@ import flightdiscovery.paull.domain.model.Airport;
 import flightdiscovery.paull.domain.model.FlightRoute;
 import flightdiscovery.paull.domain.model.RouteType;
 import flightdiscovery.paull.domain.model.WeatherData;
+import flightdiscovery.paull.domain.model.Waypoint;
 
 class OpenMeteoWeatherServiceTest {
 
@@ -170,6 +172,30 @@ class OpenMeteoWeatherServiceTest {
         weatherService.weatherFor(28.0, -15.0, departure);
         clock.advance(Duration.ofMinutes(15));
         weatherService.weatherFor(28.0, -15.0, departure);
+
+        server.verify();
+    }
+
+    @Test
+    void prefetchDownloadsEachDistinctCellOnceSoLaterLookupsHitTheCache() {
+        RestClient.Builder restClientBuilder = RestClient.builder().baseUrl("https://api.open-meteo.com");
+        MockRestServiceServer server = MockRestServiceServer.bindTo(restClientBuilder).ignoreExpectOrder(true).build();
+        OpenMeteoWeatherService weatherService = new OpenMeteoWeatherService(
+                restClientBuilder.build(),
+                new MockWeatherService()
+        );
+        server.expect(ExpectedCount.times(2), requestTo(containsString("/v1/forecast")))
+                .andRespond(withSuccess(TWO_HOUR_FORECAST, MediaType.APPLICATION_JSON));
+        List<Waypoint> points = List.of(
+                new Waypoint("A", 27.93, -15.39),
+                new Waypoint("A cerca", 27.91, -15.41),
+                new Waypoint("B", 28.15, -15.45)
+        );
+
+        weatherService.prefetch(points, LocalDate.parse("2026-08-25"));
+        for (Waypoint point : points) {
+            weatherService.weatherFor(point.latitude(), point.longitude(), LocalDateTime.parse("2026-08-25T10:00"));
+        }
 
         server.verify();
     }
