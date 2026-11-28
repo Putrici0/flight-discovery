@@ -438,6 +438,7 @@ public class RecommendationService {
                 route,
                 departureAirport,
                 parsedPlannedDepartureDateTime,
+                estimatedTimeMinutes,
                 fallbackWeatherData,
                 activeWeatherService
         );
