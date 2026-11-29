@@ -6,6 +6,7 @@ import { Subscription, forkJoin } from 'rxjs';
 import * as L from 'leaflet';
 
 import {
+  AirportDaylight,
   CatalogAircraft,
   CatalogAirport,
   DaylightInfo,
@@ -217,6 +218,10 @@ export class AppComponent implements OnInit, AfterViewInit, OnDestroy {
   private readonly dynamicLayer = L.layerGroup();
   /** Franja de colores con la evolucion meteorologica en la posicion del avion. */
   protected weatherStripCells: WeatherStripCell[] = [];
+  /** Luz del dia de salida en el aeropuerto elegido, para avisar antes de buscar. */
+  protected departureDaylight?: AirportDaylight;
+  private daylightKey = '';
+  private daylightSubscription?: Subscription;
 
   constructor(private readonly recommendationService: RecommendationService) {}
 
@@ -246,6 +251,7 @@ export class AppComponent implements OnInit, AfterViewInit, OnDestroy {
           this.form.preference = 'any';
         }
         this.fuelType = this.selectedAircraft()?.fuelType ?? '';
+        this.refreshDepartureDaylight();
         this.renderMap();
       },
       error: () => {
@@ -275,6 +281,7 @@ export class AppComponent implements OnInit, AfterViewInit, OnDestroy {
     this.stopTimelinePlayback();
     this.weatherTimelineSubscription?.unsubscribe();
     this.rainViewerSubscription?.unsubscribe();
+    this.daylightSubscription?.unsubscribe();
     this.removeRainViewerLayer();
     this.map?.remove();
   }
@@ -539,7 +546,88 @@ export class AppComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 
   protected onDepartureAirportChanged(): void {
+    this.refreshDepartureDaylight();
     this.renderMap();
+  }
+
+  /** Pide la luz del dia de salida solo cuando cambian aeropuerto o fecha (no la hora). */
+  protected refreshDepartureDaylight(): void {
+    const airport = this.form.departureAirport;
+    const date = this.form.plannedDepartureDateTime?.slice(0, 10);
+    if (!airport || !date || date.length !== 10) {
+      return;
+    }
+    const key = `${airport}|${date}`;
+    if (key === this.daylightKey) {
+      return;
+    }
+    this.daylightKey = key;
+    this.daylightSubscription?.unsubscribe();
+    this.daylightSubscription = this.recommendationService.daylight(airport, date).subscribe({
+      next: (daylight) => this.departureDaylight = daylight,
+      error: () => {
+        this.departureDaylight = undefined;
+        this.daylightKey = '';
+      }
+    });
+  }
+
+  /** Minutos de vuelo con luz desde la hora de salida elegida (null si no se sabe). */
+  protected minutesOfDaylightLeft(): number | null {
+    const latest = this.departureDaylight?.latestLandingTime;
+    const departure = this.form.plannedDepartureDateTime;
+    if (!latest || !departure || this.departureDaylight?.date !== departure.slice(0, 10)) {
+      return null;
+    }
+    return Math.round((new Date(latest).getTime() - new Date(departure).getTime()) / 60_000);
+  }
+
+  protected departsBeforeDawn(): boolean {
+    const dawn = this.departureDaylight?.civilDawn;
+    const departure = this.form.plannedDepartureDateTime;
+    return !!dawn && !!departure && new Date(departure).getTime() < new Date(dawn).getTime();
+  }
+
+  protected daylightHint(): string {
+    const daylight = this.departureDaylight;
+    const minutesLeft = this.minutesOfDaylightLeft();
+    if (!daylight || minutesLeft === null) {
+      return '';
+    }
+    const sun = `Amanece ${this.clockTime(daylight.sunrise)}, se pone ${this.clockTime(daylight.sunset)}; aterrizaje antes de ${this.clockTime(daylight.latestLandingTime)}.`;
+    if (this.departsBeforeDawn()) {
+      return `${sun} Tu salida es antes del amanecer civil (${this.clockTime(daylight.civilDawn)}).`;
+    }
+    if (minutesLeft <= 0) {
+      return `${sun} A esa hora ya no queda luz para volar.`;
+    }
+    const cut = minutesLeft < this.form.availableFlightTimeMinutes
+      ? ` Tu tiempo disponible se recortara por la luz.`
+      : '';
+    return `${sun} Quedan ${this.durationText(minutesLeft)} de luz desde tu salida.${cut}`;
+  }
+
+  protected daylightProblem(): boolean {
+    const minutesLeft = this.minutesOfDaylightLeft();
+    return this.departsBeforeDawn() || (minutesLeft !== null && minutesLeft < 30);
+  }
+
+  /** Propone salir manana a las 10:00 cuando la hora elegida no deja luz suficiente. */
+  protected departTomorrowMorning(): void {
+    const base = this.form.plannedDepartureDateTime ? new Date(this.form.plannedDepartureDateTime) : new Date();
+    if (!this.departsBeforeDawn()) {
+      base.setDate(base.getDate() + 1);
+    }
+    base.setHours(10, 0, 0, 0);
+    const offset = base.getTimezoneOffset() * 60_000;
+    this.form.plannedDepartureDateTime = new Date(base.getTime() - offset).toISOString().slice(0, 16);
+    this.refreshDepartureDaylight();
+  }
+
+  private durationText(minutes: number): string {
+    const hours = Math.floor(minutes / 60);
+    const rest = minutes % 60;
+    return hours ? `${hours} h ${String(rest).padStart(2, '0')} min` : `${rest} min`;
   }
 
   protected effectiveCruiseSpeed(): number {

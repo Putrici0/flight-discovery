@@ -5,6 +5,7 @@ import static org.hamcrest.Matchers.greaterThan;
 import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.not;
+import static org.hamcrest.Matchers.startsWith;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -41,6 +42,19 @@ class CatalogControllerTest {
         mockMvc.perform(get("/api/airports/XXXX"))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.message").value("Unknown airport XXXX"));
+    }
+
+    @Test
+    void returnsDaylightWindowForAnAirportAndDate() throws Exception {
+        mockMvc.perform(get("/api/airports/GCLP/daylight").param("date", "2026-11-30"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.airport").value("GCLP"))
+                .andExpect(jsonPath("$.sunrise", startsWith("2026-11-30T07:")))
+                .andExpect(jsonPath("$.sunset", startsWith("2026-11-30T18:")))
+                .andExpect(jsonPath("$.latestLandingTime", startsWith("2026-11-30T18:")))
+                .andExpect(jsonPath("$.landingMarginMinutes").isNumber());
+        mockMvc.perform(get("/api/airports/XXXX/daylight").param("date", "2026-11-30"))
+                .andExpect(status().isNotFound());
     }
 
     @Test

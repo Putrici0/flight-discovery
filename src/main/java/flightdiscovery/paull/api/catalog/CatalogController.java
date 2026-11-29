@@ -1,9 +1,13 @@
 package flightdiscovery.paull.api.catalog;
 
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -12,6 +16,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
+import flightdiscovery.paull.application.recommendation.RecommendationTimeService;
 import flightdiscovery.paull.domain.geo.CanaryIsland;
 import flightdiscovery.paull.domain.model.Aircraft;
 import flightdiscovery.paull.domain.model.Airport;
@@ -21,6 +26,7 @@ import flightdiscovery.paull.domain.repository.MockAircraftRepository;
 import flightdiscovery.paull.domain.repository.MockAirportRepository;
 import flightdiscovery.paull.domain.repository.MockFuelPriceRepository;
 import flightdiscovery.paull.domain.repository.MockWaypointRepository;
+import flightdiscovery.paull.domain.sun.DaylightService.DaylightLimit;
 
 /**
  * Catalogo de aeropuertos, aviones y waypoints. El frontend lo usa para no tener estos
@@ -34,17 +40,22 @@ public class CatalogController {
     private final MockAircraftRepository aircraftRepository;
     private final MockWaypointRepository waypointRepository;
     private final MockFuelPriceRepository fuelPriceRepository;
+    private final RecommendationTimeService recommendationTimeService;
+
+    private static final DateTimeFormatter LOCAL_TIME_FORMAT = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm");
 
     public CatalogController(
             MockAirportRepository airportRepository,
             MockAircraftRepository aircraftRepository,
             MockWaypointRepository waypointRepository,
-            MockFuelPriceRepository fuelPriceRepository
+            MockFuelPriceRepository fuelPriceRepository,
+            RecommendationTimeService recommendationTimeService
     ) {
         this.airportRepository = airportRepository;
         this.aircraftRepository = aircraftRepository;
         this.waypointRepository = waypointRepository;
         this.fuelPriceRepository = fuelPriceRepository;
+        this.recommendationTimeService = recommendationTimeService;
     }
 
     @GetMapping("/airports")
@@ -57,6 +68,32 @@ public class CatalogController {
         return airportRepository.findByCode(code)
                 .map(this::toResponse)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Unknown airport " + code));
+    }
+
+    /** Amanecer, ocaso y hora limite orientativa de aterrizaje de un dia en un aeropuerto. */
+    @GetMapping("/airports/{code}/daylight")
+    public AirportDaylightResponse daylight(
+            @PathVariable String code,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date
+    ) {
+        Airport airport = airportRepository.findByCode(code)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Unknown airport " + code));
+        DaylightLimit limit = recommendationTimeService.daylightLimit(
+                date.atTime(12, 0).format(LOCAL_TIME_FORMAT), airport);
+        return new AirportDaylightResponse(
+                airport.code(),
+                date.toString(),
+                format(limit.window().civilDawn()),
+                format(limit.window().sunrise()),
+                format(limit.window().sunset()),
+                format(limit.window().civilDusk()),
+                format(limit.latestLandingTime()),
+                recommendationTimeService.daylightLandingMarginMinutes()
+        );
+    }
+
+    private static String format(LocalDateTime value) {
+        return value == null ? null : value.format(LOCAL_TIME_FORMAT);
     }
 
     @GetMapping("/aircraft")

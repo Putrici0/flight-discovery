@@ -92,9 +92,16 @@
           name="plannedDepartureDateTime"
           type="datetime-local"
           [(ngModel)]="form.plannedDepartureDateTime"
+          (ngModelChange)="refreshDepartureDaylight()"
           required
         >
       </label>
+      <p class="field-hint daylight-hint" *ngIf="daylightHint()" [class.problem]="daylightProblem()">
+        {{ daylightHint() }}
+        <button type="button" class="link-button" *ngIf="daylightProblem()" (click)="departTomorrowMorning()">
+          Salir {{ departsBeforeDawn() ? 'a las 10:00' : 'manana a las 10:00' }}
+        </button>
+      </p>
 
       <label>
         Preferencia de ruta

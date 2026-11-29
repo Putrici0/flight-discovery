@@ -266,6 +266,18 @@ export interface CatalogAirport {
   fuelPrices: CatalogFuelPrice[];
 }
 
+/** Luz diurna de un dia en un aeropuerto (GET /api/airports/{code}/daylight). */
+export interface AirportDaylight {
+  airport: string;
+  date: string;
+  civilDawn?: string;
+  sunrise?: string;
+  sunset?: string;
+  civilDusk?: string;
+  latestLandingTime?: string;
+  landingMarginMinutes: number;
+}
+
 /** Perfil de aeronave del catalogo (GET /api/aircraft). */
 export interface CatalogAircraft {
   id: string;
@@ -301,6 +313,12 @@ export class RecommendationService {
 
   aircraft(): Observable<CatalogAircraft[]> {
     return this.http.get<CatalogAircraft[]>('/api/aircraft');
+  }
+
+  daylight(airportCode: string, date: string): Observable<AirportDaylight> {
+    return this.http.get<AirportDaylight>(`/api/airports/${encodeURIComponent(airportCode)}/daylight`, {
+      params: { date }
+    });
   }
 
   recommend(request: RecommendationRequest): Observable<RecommendationResponse> {

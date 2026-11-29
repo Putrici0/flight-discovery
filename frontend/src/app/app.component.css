@@ -855,3 +855,15 @@ dd {
   text-decoration: underline;
   cursor: pointer;
 }
+
+.daylight-hint.problem {
+  border-left: 3px solid #d97706;
+  padding: 6px 8px;
+  color: #7c2d12;
+  background: #fff7ed;
+}
+
+.daylight-hint .link-button {
+  margin: 0 0 0 4px;
+  font-size: inherit;
+}
