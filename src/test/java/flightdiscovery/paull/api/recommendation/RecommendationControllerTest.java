@@ -22,7 +22,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import flightdiscovery.paull.application.recommendation.RouteAviationWeatherService;
 import flightdiscovery.paull.domain.model.RouteAviationWeatherSummary;
 
-@SpringBootTest
+@SpringBootTest(properties = "flight-discovery.debug-endpoint-enabled=true")
 @AutoConfigureMockMvc
 class RecommendationControllerTest {
 

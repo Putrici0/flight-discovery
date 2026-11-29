@@ -320,7 +320,7 @@ Respuesta resumida:
 
 ### POST /api/recommendations/debug
 
-Endpoint de diagnostico para desarrollo. Devuelve la request recibida, `plannedDepartureDateTime`, proveedor meteorologico usado, puntos consultados para weather, resumenes METAR/TAF consultados, avion resuelto, fuel usado, precio usado, origen del precio, tiempo util disponible, objetivo temporal, numero de waypoints compatibles, candidatas generadas, descartes, candidatas puntuadas y recomendaciones finales.
+Endpoint de diagnostico para desarrollo. Esta desactivado por defecto (responde 404); se activa con `flight-discovery.debug-endpoint-enabled=true`, por ejemplo `mvn spring-boot:run -Dspring-boot.run.arguments=--flight-discovery.debug-endpoint-enabled=true`. Devuelve la request recibida, `plannedDepartureDateTime`, proveedor meteorologico usado, puntos consultados para weather, resumenes METAR/TAF consultados, avion resuelto, fuel usado, precio usado, origen del precio, tiempo util disponible, objetivo temporal, numero de waypoints compatibles, candidatas generadas, descartes, candidatas puntuadas y recomendaciones finales.
 
 Campos destacados:
 
