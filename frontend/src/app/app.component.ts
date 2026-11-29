@@ -131,6 +131,15 @@ function loadSavedForm(): SavedForm {
   }
 }
 
+/** Distancia ortodromica en km (haversine). */
+function distanceKm(lat1: number, lon1: number, lat2: number, lon2: number): number {
+  const toRad = (degrees: number) => degrees * Math.PI / 180;
+  const dLat = toRad(lat2 - lat1);
+  const dLon = toRad(lon2 - lon1);
+  const a = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
+  return 6371 * 2 * Math.asin(Math.sqrt(a));
+}
+
 function saveForm(request: RecommendationRequest): void {
   try {
     const { plannedDepartureDateTime: _ignored, ...rest } = request;
@@ -567,6 +576,36 @@ export class AppComponent implements OnInit, AfterViewInit, OnDestroy {
   protected onDepartureAirportChanged(): void {
     this.refreshDepartureDaylight();
     this.renderMap();
+  }
+
+  protected readonly geolocationAvailable = typeof navigator !== 'undefined' && 'geolocation' in navigator;
+  protected locatingAirport = false;
+  protected nearestAirportMessage = '';
+
+  /** Elige el aeropuerto del catalogo mas cercano a la ubicacion del navegador. */
+  protected useNearestAirport(): void {
+    if (!this.geolocationAvailable || !this.airports.length) {
+      return;
+    }
+    this.locatingAirport = true;
+    this.nearestAirportMessage = '';
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        this.locatingAirport = false;
+        const { latitude, longitude } = position.coords;
+        const nearest = this.airports
+          .map((airport) => ({ airport, km: distanceKm(latitude, longitude, airport.latitude, airport.longitude) }))
+          .sort((a, b) => a.km - b.km)[0];
+        this.form.departureAirport = nearest.airport.code;
+        this.nearestAirportMessage = `${nearest.airport.name}, a ${Math.round(nearest.km)} km de ti.`;
+        this.onDepartureAirportChanged();
+      },
+      () => {
+        this.locatingAirport = false;
+        this.nearestAirportMessage = 'No se pudo obtener tu ubicacion; elige el aeropuerto en la lista.';
+      },
+      { enableHighAccuracy: false, timeout: 10_000, maximumAge: 600_000 }
+    );
   }
 
   /** Pide la luz del dia de salida solo cuando cambian aeropuerto o fecha (no la hora). */

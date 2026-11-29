@@ -20,6 +20,12 @@
           </option>
         </select>
       </label>
+      <p class="field-hint" *ngIf="geolocationAvailable && airports.length">
+        <button type="button" class="link-button" [disabled]="locatingAirport" (click)="useNearestAirport()">
+          {{ locatingAirport ? 'Buscando tu ubicacion...' : 'Usar el aeropuerto mas cercano a mi' }}
+        </button>
+        <span *ngIf="nearestAirportMessage"> {{ nearestAirportMessage }}</span>
+      </p>
 
       <label>
         Avion
