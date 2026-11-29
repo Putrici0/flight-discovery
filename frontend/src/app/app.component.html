@@ -349,60 +349,12 @@
 
           <dl class="metrics-grid">
             <div>
-              <dt>Tiempo disponible</dt>
-              <dd>{{ form.availableFlightTimeMinutes }} min</dd>
-            </div>
-            <div>
-              <dt>Tiempo util</dt>
-              <dd>{{ usefulFlightTimeMinutes() | number:'1.0-0' }} min</dd>
-            </div>
-            <div>
               <dt>Duracion estimada</dt>
               <dd>{{ route.estimatedTimeMinutes | number:'1.0-0' }} min</dd>
             </div>
             <div>
-              <dt>Tiempo base</dt>
-              <dd>{{ (route.baseFlightTimeMinutes ?? route.estimatedTimeMinutes) | number:'1.0-0' }} min</dd>
-            </div>
-            <div>
-              <dt>Observacion escenica</dt>
-              <dd>{{ (route.sightseeingTimeMinutes ?? 0) | number:'1.0-0' }} min</dd>
-            </div>
-            <div>
-              <dt>Hora salida</dt>
-              <dd>{{ route.plannedDepartureDateTime ?? form.plannedDepartureDateTime }}</dd>
-            </div>
-            <div>
-              <dt>Orientacion visual</dt>
-              <dd>{{ (route.orientationScore ?? route.sunExposureScore ?? 0) | number:'1.0-0' }}</dd>
-            </div>
-            <div>
-              <dt>Sol predominante</dt>
-              <dd>{{ sideLabel(route.predominantSunPosition) }}</dd>
-            </div>
-            <div>
-              <dt>Lado vistas</dt>
-              <dd>{{ sideLabel(route.recommendedViewingSide) }}</dd>
-            </div>
-            <div>
-              <dt>Orientacion</dt>
-              <dd>{{ (route.orientationScore ?? route.sunExposureScore ?? 0) | number:'1.0-0' }}</dd>
-            </div>
-            <div>
-              <dt>Sol</dt>
-              <dd>{{ sideLabel(route.predominantSunPosition) }}</dd>
-            </div>
-            <div>
-              <dt>Lado vistas</dt>
-              <dd>{{ sideLabel(route.recommendedViewingSide) }}</dd>
-            </div>
-            <div>
-              <dt>Uso tiempo util</dt>
-              <dd>{{ routeUsefulTimeUsagePercent(route) | number:'1.0-0' }}%</dd>
-            </div>
-            <div>
-              <dt>Categoria duracion</dt>
-              <dd>{{ durationCategoryLabel(route.routeDurationCategory) }}</dd>
+              <dt>Salida</dt>
+              <dd>{{ clockTime(route.plannedDepartureDateTime ?? form.plannedDepartureDateTime) }}</dd>
             </div>
             <div>
               <dt>Distancia</dt>
@@ -417,26 +369,52 @@
               <dd>{{ route.estimatedCost | currency:'EUR':'symbol':'1.0-0' }}</dd>
             </div>
             <div>
-              <dt>Precio combustible</dt>
-              <dd>{{ route.fuelPricePerLiter | currency:'EUR':'symbol':'1.2-2' }}/L {{ fuelPriceSourceLabel(route.fuelPriceSource) }}</dd>
-            </div>
-            <div>
-              <dt>Tipo fuel usado</dt>
-              <dd>{{ fuelTypeLabel(route.fuelTypeUsed) }}</dd>
-            </div>
-            <div>
-              <dt>Aeropuerto fuel</dt>
-              <dd>{{ route.fuelPriceAirportCode || form.departureAirport }}</dd>
-            </div>
-            <div>
-              <dt>Precio mock</dt>
-              <dd>{{ route.fuelPriceIsMock ? 'Si' : 'No' }}</dd>
-            </div>
-            <div>
-              <dt>Score total</dt>
-              <dd>{{ route.totalScore | number:'1.0-1' }}</dd>
+              <dt>Lado vistas</dt>
+              <dd>{{ sideLabel(route.recommendedViewingSide) }}</dd>
             </div>
           </dl>
+
+          <details class="more-details">
+            <summary>Mas detalles del calculo</summary>
+            <dl class="metrics-grid">
+              <div>
+                <dt>Tiempo disponible</dt>
+                <dd>{{ form.availableFlightTimeMinutes }} min</dd>
+              </div>
+              <div>
+                <dt>Tiempo util</dt>
+                <dd>{{ usefulFlightTimeMinutes() | number:'1.0-0' }} min</dd>
+              </div>
+              <div>
+                <dt>Uso tiempo util</dt>
+                <dd>{{ routeUsefulTimeUsagePercent(route) | number:'1.0-0' }}%</dd>
+              </div>
+              <div>
+                <dt>Tiempo base</dt>
+                <dd>{{ (route.baseFlightTimeMinutes ?? route.estimatedTimeMinutes) | number:'1.0-0' }} min</dd>
+              </div>
+              <div>
+                <dt>Observacion escenica</dt>
+                <dd>{{ (route.sightseeingTimeMinutes ?? 0) | number:'1.0-0' }} min</dd>
+              </div>
+              <div>
+                <dt>Orientacion visual</dt>
+                <dd>{{ (route.orientationScore ?? route.sunExposureScore ?? 0) | number:'1.0-0' }}</dd>
+              </div>
+              <div>
+                <dt>Sol predominante</dt>
+                <dd>{{ sideLabel(route.predominantSunPosition) }}</dd>
+              </div>
+              <div>
+                <dt>Precio combustible</dt>
+                <dd>{{ route.fuelPricePerLiter | currency:'EUR':'symbol':'1.2-2' }}/L {{ fuelPriceSourceLabel(route.fuelPriceSource) }}{{ route.fuelPriceIsMock ? ' (estimado)' : '' }}</dd>
+              </div>
+              <div>
+                <dt>Tipo combustible</dt>
+                <dd>{{ fuelTypeLabel(route.fuelTypeUsed) }} en {{ route.fuelPriceAirportCode || form.departureAirport }}</dd>
+              </div>
+            </dl>
+          </details>
 
           <div class="maneuvers" *ngIf="route.sightseeingManeuvers?.length">
             <h4>Zonas de observacion sugeridas</h4>

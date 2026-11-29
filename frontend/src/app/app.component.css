@@ -867,3 +867,17 @@ dd {
   margin: 0 0 0 4px;
   font-size: inherit;
 }
+
+.more-details {
+  margin-bottom: 14px;
+}
+
+.more-details summary {
+  color: #23415a;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.more-details .metrics-grid {
+  margin-top: 10px;
+}
