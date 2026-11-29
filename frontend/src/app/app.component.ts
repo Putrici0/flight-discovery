@@ -98,6 +98,47 @@ function defaultDepartureDateTimeValue(): string {
   return new Date(date.getTime() - offsetMilliseconds).toISOString().slice(0, 16);
 }
 
+/** Ultimas elecciones del formulario (sin la hora de salida, que siempre se propone de nuevo). */
+const SAVED_FORM_KEY = 'flight-discovery.form.v1';
+type SavedForm = Partial<Omit<RecommendationRequest, 'plannedDepartureDateTime'>>;
+
+function loadSavedForm(): SavedForm {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(SAVED_FORM_KEY) ?? '{}') as Record<string, unknown>;
+    const saved: SavedForm = {};
+    const text = (key: string) => typeof parsed[key] === 'string' ? parsed[key] as string : undefined;
+    const positive = (key: string) => typeof parsed[key] === 'number' && (parsed[key] as number) > 0
+      ? parsed[key] as number
+      : undefined;
+    saved.departureAirport = text('departureAirport');
+    saved.aircraftId = text('aircraftId');
+    saved.preference = text('preference');
+    saved.availableFlightTimeMinutes = positive('availableFlightTimeMinutes');
+    saved.cruiseSpeedKmh = positive('cruiseSpeedKmh') ?? null;
+    saved.fuelBurnLitersPerHour = positive('fuelBurnLitersPerHour') ?? null;
+    saved.fuelPricePerLiter = positive('fuelPricePerLiter') ?? null;
+    if (typeof parsed['safetyMarginPercent'] === 'number'
+      && parsed['safetyMarginPercent'] >= 0 && parsed['safetyMarginPercent'] <= 100) {
+      saved.safetyMarginPercent = parsed['safetyMarginPercent'];
+    }
+    if (parsed['weatherProvider'] === 'open-meteo' || parsed['weatherProvider'] === 'mock') {
+      saved.weatherProvider = parsed['weatherProvider'];
+    }
+    return Object.fromEntries(Object.entries(saved).filter(([, value]) => value !== undefined)) as SavedForm;
+  } catch {
+    return {};
+  }
+}
+
+function saveForm(request: RecommendationRequest): void {
+  try {
+    const { plannedDepartureDateTime: _ignored, ...rest } = request;
+    localStorage.setItem(SAVED_FORM_KEY, JSON.stringify(rest));
+  } catch {
+    // Almacenamiento no disponible (modo privado, cuota): no es imprescindible.
+  }
+}
+
 @Component({
   selector: 'app-root',
   standalone: true,
@@ -117,7 +158,8 @@ export class AppComponent implements OnInit, AfterViewInit, OnDestroy {
     preference: 'coast',
     safetyMarginPercent: 15,
     plannedDepartureDateTime: defaultDepartureDateTimeValue(),
-    weatherProvider: 'open-meteo'
+    weatherProvider: 'open-meteo',
+    ...loadSavedForm()
   };
 
   /** Catalogo cargado desde el backend (GET /api/airports y /api/aircraft). */
@@ -196,9 +238,14 @@ export class AppComponent implements OnInit, AfterViewInit, OnDestroy {
           this.form.departureAirport = airports[0].code;
         }
         if (!aircraft.some((option) => option.id === this.form.aircraftId) && aircraft.length) {
+          // Avion guardado que ya no existe: se vuelve al primero y a sus datos de catalogo.
           this.form.aircraftId = aircraft[0].id;
+          this.applyAircraftDefaults();
         }
-        this.applyAircraftDefaults();
+        if (!this.preferences.some((preference) => preference.value === this.form.preference)) {
+          this.form.preference = 'any';
+        }
+        this.fuelType = this.selectedAircraft()?.fuelType ?? '';
         this.renderMap();
       },
       error: () => {
@@ -245,7 +292,9 @@ export class AppComponent implements OnInit, AfterViewInit, OnDestroy {
     this.resetWeatherTimeline();
     this.renderMap();
 
-    this.recommendationService.recommend(this.recommendationRequest()).subscribe({
+    const request = this.recommendationRequest();
+    saveForm(request);
+    this.recommendationService.recommend(request).subscribe({
       next: (response) => {
         this.recommendations = response.recommendations;
         this.debugInfo = response.debugInfo;
