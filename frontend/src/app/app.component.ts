@@ -657,9 +657,13 @@ export class AppComponent implements OnInit, AfterViewInit, OnDestroy {
       : L.latLngBounds([[departureAirport.latitude, departureAirport.longitude]]);
 
     if (selectedBounds.isValid() && this.shouldFitMapOnNextRender) {
+      // Sin animacion: el invalidateSize diferido de abajo, si cae en mitad de la animacion de zoom,
+      // la deja a medias y Leaflet se queda mostrando la tesela del zoom anterior ampliada y borrosa.
+      this.map.invalidateSize(false);
       this.map.fitBounds(selectedBounds, {
         padding: [48, 48],
-        maxZoom: 11
+        maxZoom: 11,
+        animate: false
       });
       this.shouldFitMapOnNextRender = false;
     }
