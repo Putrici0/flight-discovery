@@ -6,8 +6,8 @@ export interface RecommendationRequest {
   departureAirport: string;
   availableFlightTimeMinutes: number;
   aircraftId: string;
-  cruiseSpeedKmh: number;
-  fuelBurnLitersPerHour: number;
+  cruiseSpeedKmh: number | null;
+  fuelBurnLitersPerHour: number | null;
   fuelPricePerLiter: number | null;
   preference: string;
   safetyMarginPercent: number;

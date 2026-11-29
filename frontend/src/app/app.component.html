@@ -22,52 +22,6 @@
       </label>
 
       <label>
-        Tiempo disponible
-        <input
-          name="availableFlightTimeMinutes"
-          type="number"
-          min="1"
-          [(ngModel)]="form.availableFlightTimeMinutes"
-          required
-        >
-      </label>
-
-      <label>
-        Fecha y hora local salida
-        <input
-          name="plannedDepartureDateTime"
-          type="datetime-local"
-          [(ngModel)]="form.plannedDepartureDateTime"
-          required
-        >
-      </label>
-
-      <label>
-        Meteorologia
-        <select
-          name="weatherProvider"
-          [(ngModel)]="form.weatherProvider"
-          required
-        >
-          <option value="open-meteo">Open-Meteo real orientativa</option>
-          <option value="mock">Simulada/mock</option>
-        </select>
-      </label>
-
-      <label>
-        Margen seguridad (%)
-        <input
-          name="safetyMarginPercent"
-          type="number"
-          min="0"
-          max="100"
-          step="1"
-          [(ngModel)]="form.safetyMarginPercent"
-          required
-        >
-      </label>
-
-      <label>
         Avion
         <select
           name="aircraftId"
@@ -81,64 +35,64 @@
         </select>
       </label>
 
-      <dl class="aircraft-summary" *ngIf="selectedAircraft() as aircraft">
+      <dl class="aircraft-summary" *ngIf="selectedAircraft() as aircraft" aria-label="Datos del avion usados en el calculo">
+        <div>
+          <dt>Crucero</dt>
+          <dd>{{ effectiveCruiseSpeed() | number:'1.0-0' }} km/h</dd>
+        </div>
+        <div>
+          <dt>Consumo</dt>
+          <dd>{{ effectiveFuelBurn() | number:'1.0-1' }} L/h</dd>
+        </div>
         <div>
           <dt>Combustible</dt>
           <dd>{{ fuelTypeLabel(aircraft.fuelType) }}</dd>
+        </div>
+        <div>
+          <dt>Precio</dt>
+          <dd>{{ fuelPriceSummary() }}</dd>
         </div>
         <div>
           <dt>Autonomia max.</dt>
           <dd>{{ aircraft.maxEnduranceHours | number:'1.1-1' }} h</dd>
         </div>
         <div>
-          <dt>Reserva recomendada</dt>
+          <dt>Reserva</dt>
           <dd>{{ aircraft.recommendedReserveMinutes }} min</dd>
         </div>
       </dl>
+      <p class="field-hint" *ngIf="selectedAircraft()">
+        {{ aircraftDataAdjusted() ? 'Usando datos ajustados a mano (ver Ajustes avanzados).' : 'Datos del catalogo del avion y precio del aeropuerto de salida.' }}
+      </p>
 
       <label>
-        Velocidad crucero
+        Tiempo disponible (min)
         <input
-          name="cruiseSpeedKmh"
+          name="availableFlightTimeMinutes"
           type="number"
           min="1"
-          step="1"
-          [(ngModel)]="form.cruiseSpeedKmh"
+          [(ngModel)]="form.availableFlightTimeMinutes"
           required
         >
       </label>
+      <div class="quick-picks" role="group" aria-label="Tiempo disponible rapido">
+        <button
+          type="button"
+          *ngFor="let minutes of quickDurations"
+          [class.active]="form.availableFlightTimeMinutes === minutes"
+          (click)="form.availableFlightTimeMinutes = minutes"
+        >
+          {{ durationLabel(minutes) }}
+        </button>
+      </div>
 
       <label>
-        Consumo por hora
+        Fecha y hora local salida
         <input
-          name="fuelBurnLitersPerHour"
-          type="number"
-          min="0"
-          step="0.1"
-          [(ngModel)]="form.fuelBurnLitersPerHour"
+          name="plannedDepartureDateTime"
+          type="datetime-local"
+          [(ngModel)]="form.plannedDepartureDateTime"
           required
-        >
-      </label>
-
-      <label>
-        Tipo de combustible
-        <input
-          name="fuelType"
-          type="text"
-          [ngModel]="fuelType"
-          readonly
-        >
-      </label>
-
-      <label>
-        Precio combustible
-        <input
-          name="fuelPricePerLiter"
-          type="number"
-          min="0"
-          step="0.01"
-          [(ngModel)]="form.fuelPricePerLiter"
-          (ngModelChange)="onFuelPriceChanged($event)"
         >
       </label>
 
@@ -150,6 +104,76 @@
           </option>
         </select>
       </label>
+
+      <details class="advanced-settings">
+        <summary>Ajustes avanzados</summary>
+        <p class="field-hint">Solo si tu avion o el precio difieren del catalogo. Vacio = valor automatico.</p>
+
+        <label>
+          Velocidad crucero (km/h)
+          <input
+            name="cruiseSpeedKmh"
+            type="number"
+            min="1"
+            step="1"
+            [placeholder]="selectedAircraft()?.cruiseSpeedKmh ?? ''"
+            [(ngModel)]="form.cruiseSpeedKmh"
+          >
+        </label>
+
+        <label>
+          Consumo por hora (L/h)
+          <input
+            name="fuelBurnLitersPerHour"
+            type="number"
+            min="0"
+            step="0.1"
+            [placeholder]="selectedAircraft()?.fuelBurnLitersPerHour ?? ''"
+            [(ngModel)]="form.fuelBurnLitersPerHour"
+          >
+        </label>
+
+        <label>
+          Precio combustible (EUR/L)
+          <input
+            name="fuelPricePerLiter"
+            type="number"
+            min="0"
+            step="0.01"
+            [placeholder]="airportFuelPriceForSelection() ?? 'sin dato'"
+            [(ngModel)]="form.fuelPricePerLiter"
+          >
+        </label>
+
+        <label>
+          Margen seguridad (%)
+          <input
+            name="safetyMarginPercent"
+            type="number"
+            min="0"
+            max="100"
+            step="1"
+            [(ngModel)]="form.safetyMarginPercent"
+            required
+          >
+        </label>
+
+        <label>
+          Meteorologia
+          <select
+            name="weatherProvider"
+            [(ngModel)]="form.weatherProvider"
+            required
+          >
+            <option value="open-meteo">Open-Meteo real orientativa</option>
+            <option value="mock">Simulada/mock</option>
+          </select>
+        </label>
+
+        <button type="button" class="link-button" *ngIf="aircraftDataAdjusted()" (click)="applyAircraftDefaults()">
+          Volver a los datos del catalogo
+        </button>
+      </details>
 
       <button type="submit" [disabled]="routeForm.invalid || isLoading">
         {{ isLoading ? 'Calculando...' : 'Recomendar rutas' }}

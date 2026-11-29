@@ -787,3 +787,71 @@ dd {
 .aircraft-summary dd {
   overflow-wrap: anywhere;
 }
+
+.field-hint {
+  margin: -6px 0 0;
+  color: #5b6b7c;
+  font-size: 0.8rem;
+}
+
+.quick-picks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: -6px;
+}
+
+.quick-picks button {
+  min-height: 30px;
+  border: 1px solid #b8c4d0;
+  border-radius: 999px;
+  padding: 4px 12px;
+  color: #23415a;
+  background: #ffffff;
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.quick-picks button.active {
+  border-color: #247a78;
+  color: #ffffff;
+  background: #247a78;
+}
+
+.advanced-settings {
+  display: grid;
+  gap: 14px;
+  border: 1px solid #dbe3ea;
+  border-radius: 8px;
+  padding: 10px 12px;
+}
+
+.advanced-settings[open] {
+  padding-bottom: 14px;
+}
+
+.advanced-settings summary {
+  color: #23415a;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.advanced-settings[open] summary {
+  margin-bottom: 10px;
+}
+
+.advanced-settings label + label {
+  margin-top: 12px;
+}
+
+.link-button {
+  margin-top: 12px;
+  border: 0;
+  padding: 0;
+  color: #247a78;
+  background: none;
+  font-weight: 700;
+  text-decoration: underline;
+  cursor: pointer;
+}

@@ -110,8 +110,9 @@ export class AppComponent implements OnInit, AfterViewInit, OnDestroy {
     departureAirport: 'GCLP',
     availableFlightTimeMinutes: 75,
     aircraftId: 'cessna-172',
-    cruiseSpeedKmh: 226,
-    fuelBurnLitersPerHour: 34,
+    // Vacio (null) = se usa el valor del catalogo del avion / precio del aeropuerto.
+    cruiseSpeedKmh: null,
+    fuelBurnLitersPerHour: null,
     fuelPricePerLiter: null,
     preference: 'coast',
     safetyMarginPercent: 15,
@@ -123,6 +124,7 @@ export class AppComponent implements OnInit, AfterViewInit, OnDestroy {
   protected airports: CatalogAirport[] = [];
   protected aircraftOptions: CatalogAircraft[] = [];
   protected catalogError = '';
+  protected readonly quickDurations = [30, 45, 60, 90, 120];
   protected readonly preferences = [
     { value: 'any', label: 'Cualquiera' },
     { value: 'coast', label: 'Costa' },
@@ -159,7 +161,6 @@ export class AppComponent implements OnInit, AfterViewInit, OnDestroy {
   protected mapExpanded = false;
   protected radarStatus = 'Radar real RainViewer disponible solo para frames recientes.';
 
-  private fuelPriceEditedManually = false;
   private shouldFitMapOnNextRender = true;
   private weatherTimelineKey = '';
   private weatherTimelineSubscription?: Subscription;
@@ -376,7 +377,7 @@ export class AppComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 
   protected fuelPriceSourceLabel(source?: 'MANUAL' | 'MOCK'): string {
-    return source === 'MANUAL' ? 'Manual' : 'Automatico mock';
+    return source === 'MANUAL' ? 'Manual' : 'Catalogo del aeropuerto';
   }
 
   protected weatherProviderLabel(route: RecommendedRoute): string {
@@ -476,26 +477,53 @@ export class AppComponent implements OnInit, AfterViewInit, OnDestroy {
     return this.routeUsefulTimeUsagePercent(route) < 50;
   }
 
+  /** Al elegir avion se vuelve a los datos del catalogo: nada que escribir a mano. */
   protected applyAircraftDefaults(): void {
-    const aircraft = this.aircraftOptions.find((option) => option.id === this.form.aircraftId);
-
+    const aircraft = this.selectedAircraft();
     if (!aircraft) {
       return;
     }
-
-    this.form.cruiseSpeedKmh = aircraft.cruiseSpeedKmh;
-    this.form.fuelBurnLitersPerHour = aircraft.fuelBurnLitersPerHour;
+    this.form.cruiseSpeedKmh = null;
+    this.form.fuelBurnLitersPerHour = null;
+    this.form.fuelPricePerLiter = null;
     this.fuelType = aircraft.fuelType;
-    this.form.fuelPricePerLiter = this.airportFuelPrice(aircraft.fuelType);
-    this.fuelPriceEditedManually = false;
   }
 
-  /** Al cambiar de aeropuerto se actualiza el precio de combustible si no se ha escrito a mano. */
   protected onDepartureAirportChanged(): void {
-    if (!this.fuelPriceEditedManually && this.fuelType) {
-      this.form.fuelPricePerLiter = this.airportFuelPrice(this.fuelType);
-    }
     this.renderMap();
+  }
+
+  protected effectiveCruiseSpeed(): number {
+    return this.numberOrNull(this.form.cruiseSpeedKmh) ?? this.selectedAircraft()?.cruiseSpeedKmh ?? 0;
+  }
+
+  protected effectiveFuelBurn(): number {
+    return this.numberOrNull(this.form.fuelBurnLitersPerHour) ?? this.selectedAircraft()?.fuelBurnLitersPerHour ?? 0;
+  }
+
+  /** Algun dato del avion o el precio se ha escrito a mano en "Ajustes avanzados". */
+  protected aircraftDataAdjusted(): boolean {
+    return this.numberOrNull(this.form.cruiseSpeedKmh) !== null
+      || this.numberOrNull(this.form.fuelBurnLitersPerHour) !== null
+      || this.numberOrNull(this.form.fuelPricePerLiter) !== null;
+  }
+
+  protected fuelPriceSummary(): string {
+    const manualPrice = this.numberOrNull(this.form.fuelPricePerLiter);
+    if (manualPrice !== null) {
+      return `${manualPrice.toFixed(2)} EUR/L (manual)`;
+    }
+    const airportPrice = this.airportFuelPriceForSelection();
+    return airportPrice === null ? 'Estimado' : `${airportPrice.toFixed(2)} EUR/L`;
+  }
+
+  protected durationLabel(minutes: number): string {
+    if (minutes < 60) {
+      return `${minutes} min`;
+    }
+    const hours = Math.floor(minutes / 60);
+    const rest = minutes % 60;
+    return rest ? `${hours} h ${rest}` : `${hours} h`;
   }
 
   /** "AVGAS_100LL" -> "AVGAS 100LL": cabe en las tarjetas y se lee mejor. */
@@ -503,8 +531,12 @@ export class AppComponent implements OnInit, AfterViewInit, OnDestroy {
     return (fuelType ?? '').replace(/_/g, ' ');
   }
 
-  /** Precio conocido del combustible en el aeropuerto de salida, o null si no hay dato. */
-  private airportFuelPrice(fuelType: string): number | null {
+  /** Precio conocido del combustible del avion elegido en el aeropuerto de salida, o null. */
+  protected airportFuelPriceForSelection(): number | null {
+    const fuelType = this.selectedAircraft()?.fuelType;
+    if (!fuelType) {
+      return null;
+    }
     return this.selectedDepartureAirport()?.fuelPrices
       .find((price) => price.fuelType === fuelType)?.pricePerLiter ?? null;
   }
@@ -514,14 +546,17 @@ export class AppComponent implements OnInit, AfterViewInit, OnDestroy {
     return this.airports.find((airport) => airport.code === code);
   }
 
-  protected onFuelPriceChanged(value: number | null): void {
-    this.fuelPriceEditedManually = value !== null;
+  /** Un campo numerico vaciado llega como null o ''; ambos significan "automatico". */
+  private numberOrNull(value: number | null | string | undefined): number | null {
+    return value === null || value === undefined || value === '' ? null : Number(value);
   }
 
   private recommendationRequest(): RecommendationRequest {
     return {
       ...this.form,
-      fuelPricePerLiter: this.fuelPriceEditedManually ? this.form.fuelPricePerLiter : null
+      cruiseSpeedKmh: this.numberOrNull(this.form.cruiseSpeedKmh),
+      fuelBurnLitersPerHour: this.numberOrNull(this.form.fuelBurnLitersPerHour),
+      fuelPricePerLiter: this.numberOrNull(this.form.fuelPricePerLiter)
     };
   }
 
