@@ -432,6 +432,25 @@ export class AppComponent implements OnInit, AfterViewInit, OnDestroy {
     }
   }
 
+  protected durationCategoryLabel(category?: string): string {
+    switch (category) {
+      case 'TOO_SHORT':
+        return 'Muy corta';
+      case 'SHORT':
+        return 'Corta';
+      case 'GOOD_FIT':
+        return 'Duracion ideal';
+      case 'LONG':
+        return 'Larga';
+      case 'SLIGHTLY_OVER_TIME':
+        return 'Algo justa de tiempo';
+      case 'TOO_LONG':
+        return 'Demasiado larga';
+      default:
+        return category ?? '';
+    }
+  }
+
   protected fuelPriceSourceLabel(source?: 'MANUAL' | 'MOCK'): string {
     return source === 'MANUAL' ? 'Manual' : 'Catalogo del aeropuerto';
   }

@@ -764,9 +764,12 @@ public class RecommendationService {
                 : estimatedCost <= 160.0
                 ? "un coste estimado moderado"
                 : "un coste estimado alto";
-        String preferenceFit = routeMatchesPreference(route, request.preference())
-                ? "encaja con la preferencia " + request.preference()
-                : "no encaja directamente con la preferencia " + request.preference();
+        String preferenceName = preferenceLabel(request.preference());
+        String preferenceFit = preferenceName == null
+                ? "sirve para cualquier preferencia"
+                : routeMatchesPreference(route, request.preference())
+                ? "encaja con la preferencia " + preferenceName
+                : "no encaja directamente con la preferencia " + preferenceName;
         String weatherProviderText = weatherData.isMock()
                 ? "meteorologia simulada/mock"
                 : "meteorologia estimada con Open-Meteo";
@@ -776,7 +779,7 @@ public class RecommendationService {
                 ? weatherProviderText + " aceptable"
                 : weatherProviderText + " desfavorable por viento, precipitacion, nubosidad o visibilidad";
         String sightseeingFit = sightseeingTimeMinutes > 0.0
-                ? ", incluyendo " + round(sightseeingTimeMinutes) + " minutos de observacion escenica local"
+                ? ", incluyendo " + minutesText(sightseeingTimeMinutes) + " de observacion escenica local"
                 : "";
         String sunFit = " " + orientationAnalysis.favorableReason();
         String routeExperience = !InterIslandPolicy.isInterIslandRoute(route)
@@ -787,7 +790,7 @@ public class RecommendationService {
 
         return "Esta ruta " + timeFit + ", tiene " + scenicFit
                 + ", " + costFit + ", " + weatherFit + " y " + preferenceFit + ". Se estiman "
-                + round(estimatedTimeMinutes) + " minutos" + sightseeingFit + ", "
+                + minutesText(estimatedTimeMinutes) + sightseeingFit + ", "
                 + roundOneDecimal(estimatedFuelLiters) + " litros y "
                 + roundTwoDecimals(estimatedCost) + " EUR." + sunFit + routeExperience;
     }
@@ -798,6 +801,27 @@ public class RecommendationService {
         }
 
         return "mock";
+    }
+
+    private static String minutesText(double minutes) {
+        long rounded = Math.max(1, Math.round(minutes));
+        return rounded + (rounded == 1 ? " minuto" : " minutos");
+    }
+
+    /** Nombre legible de la preferencia para los textos; null para "cualquiera". */
+    private String preferenceLabel(String preference) {
+        if (preference == null || preference.isBlank()) {
+            return null;
+        }
+        return switch (preference.trim().toLowerCase(java.util.Locale.ROOT)) {
+            case "any" -> null;
+            case "coast" -> "costa";
+            case "mountain" -> "montana";
+            case "short" -> "corta";
+            case "scenic" -> "escenica";
+            case "inter-island" -> "entre islas";
+            default -> preference.trim();
+        };
     }
 
     private boolean routeMatchesPreference(FlightRoute route, String preference) {

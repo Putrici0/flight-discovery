@@ -322,7 +322,7 @@
                   class="duration-category"
                   [class.too-short]="isTooShortByUsefulTime(route)"
                 >
-                  {{ route.routeDurationCategory }}
+                  {{ durationCategoryLabel(route.routeDurationCategory) }}
                 </span>
               </div>
               <p>{{ route.explanation }}</p>
@@ -391,7 +391,7 @@
             </div>
             <div>
               <dt>Categoria duracion</dt>
-              <dd>{{ route.routeDurationCategory }}</dd>
+              <dd>{{ durationCategoryLabel(route.routeDurationCategory) }}</dd>
             </div>
             <div>
               <dt>Distancia</dt>
@@ -592,7 +592,7 @@
                 class="duration-category"
                 [class.too-short]="isTooShortByUsefulTime(route)"
               >
-                {{ route.routeDurationCategory }}
+                {{ durationCategoryLabel(route.routeDurationCategory) }}
               </span>
             </div>
             <strong>{{ route.totalScore | number:'1.0-1' }}</strong>
@@ -639,7 +639,7 @@
             </div>
             <div>
               <dt>Categoria duracion</dt>
-              <dd>{{ route.routeDurationCategory }}</dd>
+              <dd>{{ durationCategoryLabel(route.routeDurationCategory) }}</dd>
             </div>
             <div>
               <dt>Distancia</dt>

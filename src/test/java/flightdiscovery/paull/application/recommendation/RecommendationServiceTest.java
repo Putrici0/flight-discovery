@@ -334,7 +334,7 @@ class RecommendationServiceTest {
                 .recommendations()
                 .getFirst();
 
-        assertTrue(recommendation.explanation().contains("preferencia mountain"));
+        assertTrue(recommendation.explanation().contains("preferencia montana"));
     }
 
     @Test
