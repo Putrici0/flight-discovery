@@ -96,6 +96,11 @@
           required
         >
       </label>
+      <div class="quick-picks" role="group" aria-label="Hora de salida rapida">
+        <button type="button" (click)="departAt('now')">Ahora</button>
+        <button type="button" (click)="departAt('in-1h')">En 1 h</button>
+        <button type="button" (click)="departAt('tomorrow')">Manana 10:00</button>
+      </div>
       <p class="field-hint daylight-hint" *ngIf="daylightHint()" [class.problem]="daylightProblem()">
         {{ daylightHint() }}
         <button type="button" class="link-button" *ngIf="daylightProblem()" (click)="departTomorrowMorning()">

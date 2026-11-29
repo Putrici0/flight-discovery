@@ -638,8 +638,27 @@ export class AppComponent implements OnInit, AfterViewInit, OnDestroy {
       base.setDate(base.getDate() + 1);
     }
     base.setHours(10, 0, 0, 0);
-    const offset = base.getTimezoneOffset() * 60_000;
-    this.form.plannedDepartureDateTime = new Date(base.getTime() - offset).toISOString().slice(0, 16);
+    this.setDeparture(base);
+  }
+
+  /** Atajos de salida: ahora (redondeado al siguiente cuarto de hora), en 1 h o manana a las 10:00. */
+  protected departAt(option: 'now' | 'in-1h' | 'tomorrow'): void {
+    const date = new Date();
+    if (option === 'tomorrow') {
+      date.setDate(date.getDate() + 1);
+      date.setHours(10, 0, 0, 0);
+    } else {
+      if (option === 'in-1h') {
+        date.setHours(date.getHours() + 1);
+      }
+      date.setMinutes(Math.ceil(date.getMinutes() / 15) * 15, 0, 0);
+    }
+    this.setDeparture(date);
+  }
+
+  private setDeparture(date: Date): void {
+    const offset = date.getTimezoneOffset() * 60_000;
+    this.form.plannedDepartureDateTime = new Date(date.getTime() - offset).toISOString().slice(0, 16);
     this.refreshDepartureDaylight();
   }
 
